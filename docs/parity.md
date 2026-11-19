@@ -5,7 +5,7 @@ Bloom existed twice before this port:
 - **The hosted Bloom**: a Next.js app with Supabase sign-in, a Hasura database, OpenAI for its chat and name generator, and Capacitor apps for phones. Its source is the reference here. None of its code or data is in this repository.
 - **The November draft** (`personal-app`, written November 11, 2026): Bloom's four tools rebuilt on App Builder core 0.2.0, with a `ri/` adapter for Ri's old import-package installer (`ri-ipc-v1`), which Ri has since removed.
 
-Bloom now runs on App Builder as its own MCP server with its own data, like People, Job Search, Travel and Bookmarks: core 0.2.2 from kit `e44b499` (vendored tarball sha256 `598743c1…`), starter 0.2.0. Ri connects to it over OAuth like any assistant.
+Bloom now runs on App Builder as its own MCP server with its own data, like People, Job Search, Travel and Bookmarks: core 0.2.3 from kit `b38d373` (vendored tarball sha256 `4b45b689…`), starter 0.2.0. It was ported on core 0.2.2 (kit `e44b499`) and moved to 0.2.3 with the kit's `upgrade`. Ri connects to it over OAuth like any assistant, and since 0.2.3 a Ri that installed Bloom can allow itself without a browser (see [Host grant](#host-grant-core-023)).
 
 Each feature below is marked:
 
@@ -77,6 +77,13 @@ Meanings and origins aren't asked for. A model states them with confidence wheth
 
 Without Ri connected, without Bloom allowed to use the model, or when Ri's model isn't available to apps (Ri answers `unsupported` unless its background harness is Claude), the screen says so.
 
+## Host grant (core 0.2.3)
+
+When Ri installs Bloom on the Ri Home's computer, "Allow Ri in Bloom" used to open Bloom's consent page on `127.0.0.1`, which can't load from a laptop or a phone using Ri remotely. Core 0.2.3 lets the host that installed the app grant the access itself: a key in the data directory (`host-key`, mode 0600, its path in `status --json` as `hostKeyPath`), and `GET /api/host/access-choices` and `POST /api/host/approve` with that key as a bearer token, refused with an Origin or a forwarding header. Bloom changed nothing for it.
+
+- Bloom's choices there are **Read and make changes** (recommended) and **Read only**. Bloom has no add actions, so no "Only add".
+- **A host grant covers all of Bloom**, the shortlist and every child, including new ones. A connection limited to some children still needs Bloom's consent screen, in a browser on the computer Bloom runs on.
+
 ## Access per connection
 
 Each assistant connection chooses, on Bloom's consent screen, the name shortlist and any of the children, and whether it may also make changes. Every read, list, card, @ menu search, record read and export applies it. A connection limited to some children can't add or remove a child. The view-only tools (removing a child, a name or an entry, and name ideas) are kept from the model by hosts that follow MCP Apps, which Ri does.
@@ -120,4 +127,4 @@ Checked on November 19, 2026, on this Mac, with Node 24.2.0 and pnpm 10.30.1.
 - **An MCP client over OAuth** (`scripts/oauth-check.mjs --approve`, the MCP SDK's own client) against that service: a 401 with the resource metadata without a token, dynamic registration, the consent screen offering the shortlist and each child, a PKCE code exchange with a refresh token, the 1,080-character instructions, 27 tools and 3 prompts, a write, reads, the `show_bloom_journal` card and the `ui://bloom/main` view resource. A read-only connection was refused the write ("can read but not make changes"), and one given only the shortlist saw no children and couldn't add one.
 - **A change on that service:** `change --service process` to the docs commit first stopped at its test gate, with nothing changed: on a busy machine two tests had assumed the order of two names saved in the same millisecond. With the tests fixed (and checked with the clock frozen, so every timestamp ties), `change` passed every step, rehearsed on a copy of the live data (it answered in 3 s) and switched `3efc07097855` to `cf9fc4c32b66`. The records written over OAuth were still there.
 - **Not checked:** Bloom in Ri, Claude or ChatGPT (it isn't in Ri's catalog yet), a launchd install, and Cloudflare.
-
+- **Core 0.2.3 (host grant), November 19:** the kit's `upgrade --core` (driven from kit `e44b499`, tarball `4b45b689…`) ran against a throwaway process-mode Bloom holding fictional records: every step passed (typecheck, test, build, rehearse in 12 s, snapshot, switch) and it merged its commit into main. Then `pnpm typecheck`, `pnpm test` (25), `pnpm build` and `pnpm test:host` (3) passed with nothing to fix. On that throwaway instance: `status --json` reported `hostKeyPath`, the key file was mode 0600, `access-choices` returned the two choices, and a request without the key or with a wrong one got 401, and one with an Origin or forwarding header got 403. A host approve with "write" gave a client a code, then a token, and it read the child and the name saved before the upgrade and saved a milestone. One with "read" read them and was refused the write.

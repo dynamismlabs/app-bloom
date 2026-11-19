@@ -1,6 +1,6 @@
 # Bloom
 
-Bloom is one family's baby journal: a baby name shortlist, and for each child their first foods (against a goal of distinct foods), daily logs and milestones. It runs on App Builder (core 0.2.2 from kit `e44b499`, starter 0.2.0, vendored in `vendor/`) as its own MCP server with its own data. It was ported from the November 2026 draft (`personal-app` in the hosted Bloom repository), which was built for Ri's old import-package installer. `docs/parity.md` lists what works as it did in the draft and in the hosted app, what works differently and what wasn't ported. Read it before changing how Bloom connects, runs or is shown.
+Bloom is one family's baby journal: a baby name shortlist, and for each child their first foods (against a goal of distinct foods), daily logs and milestones. It runs on App Builder (core 0.2.3 from kit `b38d373`, starter 0.2.0, vendored in `vendor/`, upgraded with the kit's `upgrade --core`) as its own MCP server with its own data. It was ported from the November 2026 draft (`personal-app` in the hosted Bloom repository), which was built for Ri's old import-package installer. `docs/parity.md` lists what works as it did in the draft and in the hosted app, what works differently and what wasn't ported. Read it before changing how Bloom connects, runs or is shown.
 
 ## Commands
 
@@ -34,6 +34,10 @@ Bloom is one family's baby journal: a baby name shortlist, and for each child th
 - **The person's browser** (no OAuth connection) sees everything their account has.
 - **An assistant connection** (each Ri place, Claude, ChatGPT) sees what the consent screen gave it: the name shortlist (`names`) and single children (`child:<id>`), read or also write. A connection limited to some sources can't add or remove a child, since that changes what Bloom is made of.
 - **Bloom's view inside a host** calls through that connection. Removing a child, a name or an entry, and asking for name ideas, are view-only (`visibility: ["app"]`): the host keeps them from its model. It's the host's rule (Ri enforces it), so mark nothing else view-only.
+
+## The host grant
+
+Since core 0.2.3, a host that installed Bloom (Ri on the Ri Home's computer) can allow itself with the key in the data directory (`host-key`, `hostKeyPath` in `status --json`), so connecting works when Ri is used from a laptop or phone. Bloom needs nothing for it. A host grant covers all of Bloom (read, or read and make changes). A connection limited to some children still goes through the consent screen. The key is the host's: never read, copy or commit it, or use it to connect anything yourself.
 
 ## The hub
 
