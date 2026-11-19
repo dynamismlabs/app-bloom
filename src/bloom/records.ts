@@ -8,7 +8,7 @@ import { TRPCError } from "@trpc/server";
 import { genders, logTypes, nameStatuses, reactions, type Kind } from "./fields";
 import * as store from "./store";
 
-export const RECORD_PATHS = "/names opens the shortlist and /names/<id> one name. /children/<id> opens a child's daily logs, and /children/<id>/foods, /children/<id>/logs or /children/<id>/milestones one part of their journal. /entries/<id> opens one entry.";
+export const RECORD_PATHS = "/names opens the shortlist and /names/<id> one name. /children/<id> opens a child's daily logs, and /children/<id>/foods, /children/<id>/logs or /children/<id>/milestones one part of their journal. /entries/<id> opens one entry";
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const single: Record<Kind, string> = { food: "First food", log: "Daily log", milestone: "Milestone" };
