@@ -24,7 +24,8 @@ type Result = { isError?: boolean; content: { type: string; text?: string }[]; s
 const VIEW_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:";
 const port = Number(process.env.BLOOM_BROWSER_TEST_PORT ?? 4895);
 const origin = `http://127.0.0.1:${port}`;
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "bloom-browser-"));
+// Made in beforeAll: Playwright also loads this file in its runner process, which never runs afterAll.
+let root = "";
 let server: ChildProcess | null = null;
 let output = "";
 
@@ -50,7 +51,10 @@ async function stop() {
   server = null;
 }
 test.describe.configure({ mode: "serial" });
-test.beforeAll(start);
+test.beforeAll(async () => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), "bloom-browser-"));
+  await start();
+});
 test.afterAll(async () => {
   await stop();
   if (/bloom-browser-/.test(root)) fs.rmSync(root, { recursive: true, force: true });
