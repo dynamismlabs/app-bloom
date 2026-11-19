@@ -6,7 +6,7 @@ import { appConfig } from "../app.config";
 import { AppScreens, viewCards } from "./screens";
 // Browser entry for the offline shell and the assistant view (MCP Apps). Web requests use SSR.
 // In an assistant the app lives in a sandboxed frame with no address of its own, so it routes in
-// memory, and goes where the host asks: open_reading_log's path or a host's link to one book.
+// memory, and goes where the host asks: open_bloom's path or a host's link to one record.
 function AssistantView() {
   const navigate = useNavigate();
   return <EmbeddedView cards={viewCards} navigate={navigate}><AppScreens /></EmbeddedView>;

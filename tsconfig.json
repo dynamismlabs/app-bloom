@@ -23,6 +23,7 @@
     "src",
     "app.config.ts",
     "vite.config.ts",
-    "worker-configuration.d.ts"
+    "worker-configuration.d.ts",
+    "test"
   ]
 }
