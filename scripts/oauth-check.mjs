@@ -36,18 +36,31 @@ const redirectUrl = `http://127.0.0.1:${callback.address().port}/callback`;
 
 /** Answer Bloom's consent screen as the person would: follow the authorization, then accept with this access. */
 async function approveConsent(authorizationURL) {
+  // The authorization redirects set cookies (the local owner's session), so keep them across hops.
+  const jar = new Map();
+  const cookie = () => [...jar].map(([key, value]) => `${key}=${value}`).join("; ");
+  const remember = (response) => {
+    for (const line of response.headers.getSetCookie()) {
+      const [pair] = line.split(";");
+      jar.set(pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1));
+    }
+  };
   let url = new URL(authorizationURL);
   for (let hop = 0; hop < 6; hop++) {
-    const response = await fetch(url, { redirect: "manual" });
+    const response = await fetch(url, { redirect: "manual", headers: { cookie: cookie() } });
+    if (process.env.BLOOM_CHECK_DEBUG) console.log("hop", response.status, url.pathname, response.headers.get("location")?.slice(0, 120));
+    remember(response);
     const location = response.headers.get("location");
     if (!location) throw new Error(`Authorization stopped at ${url.pathname} with ${response.status}`);
     url = new URL(location, url);
     if (url.pathname !== "/oauth/consent") continue;
     const code = url.searchParams.get("consent_code");
-    const offered = await (await fetch(`${url.origin}/api/connections/consent?consent_code=${code}`)).json();
+    const consent = await fetch(`${url.origin}/api/connections/consent?consent_code=${code}`, { headers: { cookie: cookie() } });
+    const offered = await consent.json();
+    if (!consent.ok) throw new Error(JSON.stringify(offered));
     step("consent offers", offered.sources?.items?.map((item) => item.name) ?? "no sources");
     const answer = await fetch(`${url.origin}/api/auth/oauth2/consent`, {
-      method: "POST", headers: { "content-type": "application/json", origin: url.origin },
+      method: "POST", headers: { "content-type": "application/json", origin: url.origin, cookie: cookie() },
       body: JSON.stringify({ accept: true, consent_code: code, access: { sources, write } }),
     });
     const body = await answer.json();
@@ -104,4 +117,10 @@ try {
 } catch (error) {
   console.error(`FAILED: ${error.message}`);
   process.exitCode = 1;
-} finally { callback.close(); }
+} finally {
+  // The approval's fetches leave keep-alive connections open on the callback server, which would keep this running.
+  callback.closeAllConnections();
+  callback.close();
+}
+// Pooled connections to the app can outlive the check. It's done, so end here.
+process.exit(process.exitCode ?? 0);
