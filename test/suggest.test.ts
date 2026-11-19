@@ -15,8 +15,8 @@ const reply = (names: unknown[]): FixtureAnswer => ({ result: { text: "Here you 
 describe("suggest_baby_names", () => {
   it("asks the model once with the wishes, shortlist and siblings as data, and returns only new names", async () => {
     await setup();
-    await family();
-    await call("update_baby_name", { ...(await call("list_baby_names"))[1], status: "passed", expectedUpdatedAt: (await call("list_baby_names"))[1].updatedAt });
+    const { rowan } = await family();
+    await call("update_baby_name", { id: rowan.id, status: "passed", expectedUpdatedAt: rowan.updatedAt });
     const prompts: string[] = [];
     useHub({ tools: { [AI_TEXT]: { answer: (args) => { prompts.push(String(args.prompt)); return reply([
       { name: "Juniper", gender: "girl", why: "Soft and outdoorsy." },

@@ -16,7 +16,9 @@ describe("sources on the consent screen", () => {
     await setup();
     const { pip, sprout } = await family();
     const offered = await application.sources!.list(contextFor());
-    expect(offered.map((source) => [source.id, source.name])).toEqual([["names", "Baby name shortlist"], [`child:${sprout.id}`, "Sprout"], [`child:${pip.id}`, "Pip"]]);
+    // The shortlist first, then every child (newest first; two made in the same millisecond may come either way).
+    expect(offered[0]).toMatchObject({ id: "names", name: "Baby name shortlist" });
+    expect(offered.slice(1).map((source) => [source.id, source.name]).sort()).toEqual([[`child:${pip.id}`, "Pip"], [`child:${sprout.id}`, "Sprout"]].sort());
     await call("delete_child", { id: sprout.id, expectedUpdatedAt: sprout.updatedAt });
     expect((await application.sources!.list(contextFor())).map((source) => source.id)).toEqual(["names", `child:${pip.id}`]);
   });
@@ -91,7 +93,7 @@ describe("a connection limited to the shortlist", () => {
     expect(await tool(token, "list_children")).toEqual({ ok: true, value: [] });
     expect(await tool(token, "list_daily_logs")).toEqual({ ok: true, value: [] });
     const names = await tool<{ name: string }[]>(token, "list_baby_names");
-    expect(names.ok && names.value.map((name) => name.name)).toEqual(["Wren", "Rowan"]);
+    expect(names.ok && names.value.map((name) => name.name).sort()).toEqual(["Rowan", "Wren"]);
   });
 });
 
@@ -106,6 +108,6 @@ describe("a read-only connection", () => {
       ["update_baby_name", { id: rowan.id, expectedUpdatedAt: rowan.updatedAt, status: "chosen" }],
       ["update_child", { id: pip.id, expectedUpdatedAt: pip.updatedAt, notes: "x" }],
     ] as const) expect(await tool(token, name, args)).toMatchObject({ ok: false });
-    expect((await call("list_baby_names"))[1].status).toBe("considering");
+    expect((await call<{ name: string; status: string }[]>("list_baby_names")).find((name) => name.name === "Rowan")?.status).toBe("considering");
   });
 });
