@@ -30,7 +30,7 @@ export const application: Application = {
    * the choice (src/bloom/store.ts).
    */
   sources: {
-    label: "parts of Bloom",
+    label: "children and name lists",
     list: async (ctx) => [
       { id: NAMES_SOURCE, name: "Baby name shortlist", detail: "Names you're considering, your favorites and the one you chose" },
       ...(await ctx.platform.db.select().from(children).where(and(eq(children.userId, ctx.viewer.id))).orderBy(desc(children.createdAt)))
