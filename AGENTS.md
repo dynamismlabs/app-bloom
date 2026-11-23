@@ -1,6 +1,6 @@
 # Bloom
 
-Bloom is one family's baby journal: a baby name shortlist, and for each child their first foods (against a goal of distinct foods), daily logs and milestones. It runs on App Builder (core 0.2.3 from kit `b38d373`, starter 0.2.0, vendored in `vendor/`, upgraded with the kit's `upgrade --core`) as its own MCP server with its own data. It was ported from the November 2026 draft (`personal-app` in the hosted Bloom repository), which was built for Ri's old import-package installer. `docs/parity.md` lists what works as it did in the draft and in the hosted app, what works differently and what wasn't ported. Read it before changing how Bloom connects, runs or is shown.
+Bloom is one family's baby journal: a baby name shortlist, and for each child their first foods (against a goal of distinct foods), daily logs and milestones. It runs on App Builder (core 0.2.4 from kit `d2b87bf`, starter 0.2.0, vendored in `vendor/`, upgraded with the kit's `upgrade --core`) as its own MCP server with its own data. It was ported from the November 2026 draft (`personal-app` in the hosted Bloom repository), which was built for Ri's old import-package installer. `docs/parity.md` lists what works as it did in the draft and in the hosted app, what works differently and what wasn't ported. Read it before changing how Bloom connects, runs or is shown.
 
 ## Commands
 
