@@ -3,10 +3,13 @@
  * disposable data directory with the fixture hub:
  *
  * - The web page: the November draft's browser check (all four parts, an
- *   edit, a restart and a phone's width), plus name ideas and the catalog.
+ *   edit, a restart and a phone's width), plus the hosted Bloom's look light
+ *   and dark, the catalog's pictures, tracking several foods at once, popular
+ *   names and name ideas.
  * - The view inside the kit's strict MCP Apps test host (test/host): a
- *   scripts-only sandbox, a page that may not reach the network, a host that
- *   keeps view-only tools from its model, drafts messages and goes full screen.
+ *   scripts-only sandbox, a page that may not reach the network (pictures come
+ *   through the host), a host that keeps view-only tools from its model,
+ *   drafts messages, goes full screen and can be dark, as Ri is.
  *
  * Verified in this test host only. Ri, ChatGPT and Claude are separate checks.
  */
@@ -65,17 +68,17 @@ async function save(page: Page) {
   await expect(page.getByRole("dialog")).toBeHidden();
 }
 
-test("the web page: every part of Bloom, name ideas, an edit, a restart and a phone's width", async ({ page }) => {
+test("the web page: every part of Bloom, its pictures, popular names, name ideas, an edit, a restart and a phone's width", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(origin);
-  await page.getByRole("button", { name: "Add a child" }).click();
+  await page.getByRole("button", { name: "Add a child" }).first().click();
   await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill("Pip");
   await page.getByRole("dialog").getByLabel("Birthday").fill("2026-02-03");
   await save(page);
   await expect(page.getByText("Added Pip.")).toBeVisible();
 
-  await page.getByRole("button", { name: "＋ Add a name" }).click();
+  await page.getByRole("button", { name: "Add a name" }).first().click();
   await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill("Rowan");
   await page.getByRole("dialog").getByLabel("Origin").fill("A tree");
   await save(page);
@@ -83,36 +86,56 @@ test("the web page: every part of Bloom, name ideas, an edit, a restart and a ph
   await page.getByRole("button", { name: "Favorite Rowan" }).click();
   await expect(page.getByText("Marked Rowan as favorite.")).toBeVisible();
 
+  // The year's popular names: liking one adds it to the shortlist as a favorite.
+  await page.getByRole("button", { name: "Popular names", exact: true }).click();
+  const popular = page.getByRole("dialog");
+  await expect(popular.getByText("Olivia", { exact: true })).toBeVisible();
+  await popular.getByRole("button", { name: "Boys", exact: true }).click();
+  await popular.getByPlaceholder("Starts with…").fill("theo");
+  await popular.getByRole("button", { name: "Favorite Theodore" }).click();
+  await expect(page.getByText("Added Theodore to your favorites.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("article").filter({ hasText: "Theodore" })).toContainText(/Popularity: #\d+ for boys in 2024/);
+
   // Name ideas come through the hub (here the fixture source); nothing is saved until one is added.
   await page.getByRole("button", { name: "Get name ideas" }).click();
-  await page.getByLabel("What are you looking for?").fill("Short, with a nature feel");
-  await page.getByRole("button", { name: "Get ideas" }).click();
-  const juniper = page.locator(".idea-list li").filter({ hasText: "Juniper" });
+  await page.getByLabel("What kind of names are you looking for?").fill("Short, with a nature feel");
+  await page.getByRole("button", { name: "Start finding names" }).click();
+  const juniper = page.getByRole("region", { name: "Name ideas" }).getByRole("listitem").filter({ hasText: "Juniper" });
   await expect(juniper).toBeVisible();
   await juniper.getByRole("button", { name: "Add…" }).click();
   await expect(page.getByRole("dialog").getByLabel("Notes")).toHaveValue(/Idea from my model/);
   await save(page);
-  await expect(page.getByRole("heading", { name: "Juniper", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your shortlist" }).getByRole("heading", { name: "Juniper", exact: true })).toBeVisible();
 
+  // First foods: choose two from the catalog's pictures, then record them at once.
   await page.getByRole("button", { name: "First foods" }).click();
-  await page.getByRole("button", { name: "＋ Log a food" }).click();
-  await page.getByRole("dialog").getByLabel("Food", { exact: true }).fill("Avocado");
-  await page.getByRole("dialog").getByLabel("Reaction").selectOption("liked");
-  await page.getByRole("dialog").getByLabel("Amount").fill("Two spoonfuls");
-  await save(page);
+  await page.getByRole("button", { name: "Track food" }).click();
+  const avocado = page.getByRole("button", { name: "Avocado", exact: true });
+  await expect(avocado.locator("img")).toHaveAttribute("src", /^data:image\/webp;base64,/);
+  await avocado.click();
+  await page.getByRole("button", { name: "Banana", exact: true }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByLabel("Reaction for Avocado").selectOption("liked");
+  await page.getByLabel("Amount for Avocado").fill("Two spoonfuls");
+  await page.getByRole("button", { name: "Save entry" }).click();
   await expect(page.getByRole("heading", { name: "Avocado", exact: true })).toBeVisible();
-  await expect(page.locator(".food-progress h2")).toHaveText("1 / 100 foods");
-  await expect(page.locator(".food-progress")).toContainText("the first birthday");
-  await page.getByRole("tab", { name: "Food catalog" }).click();
+  await expect(page.getByRole("heading", { name: "Banana", exact: true })).toBeVisible();
+  await expect(page.locator(".goal-count")).toHaveText(/^2 of 100 foods before .*, the first birthday$/);
+  // The catalog shows what Pip has tried, and a food of their own is logged by its name.
+  await page.getByRole("button", { name: "Track food" }).click();
   await page.getByLabel("Category").selectOption("Fruit");
-  await expect(page.locator(".catalog-grid li.tried")).toHaveText(/Avocado.*Liked/);
-  await page.getByRole("button", { name: "Log Banana" }).click();
-  await expect(page.getByRole("dialog").getByLabel("Food", { exact: true })).toHaveValue("Banana");
-  await save(page);
-  await expect(page.locator(".food-progress h2")).toHaveText("2 / 100 foods");
+  await expect(page.locator('[data-food="avocado"]')).toHaveAttribute("data-tried", "liked");
+  await page.getByRole("button", { name: "Add custom food" }).click();
+  await page.getByLabel("Custom food").fill("Grandma's soup");
+  await page.getByRole("button", { name: "Add to selected" }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Save entry" }).click();
+  await expect(page.getByRole("heading", { name: "Grandma's soup", exact: true })).toBeVisible();
+  await expect(page.locator(".goal-count")).toHaveText(/^3 of 100 foods/);
 
   await page.getByRole("button", { name: "Daily logs" }).click();
-  await page.getByRole("button", { name: "＋ Add a log" }).click();
+  await page.getByRole("button", { name: "Add a log" }).first().click();
   await page.getByRole("dialog").getByLabel("Log type").selectOption("sleep");
   await page.getByRole("dialog").getByLabel("What happened?").fill("Morning nap");
   await page.getByRole("dialog").getByLabel("Amount or measurement").fill("45 minutes");
@@ -120,7 +143,7 @@ test("the web page: every part of Bloom, name ideas, an edit, a restart and a ph
   await expect(page.getByRole("heading", { name: "Morning nap", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Milestones" }).click();
-  await page.getByRole("button", { name: "＋ Add a milestone" }).click();
+  await page.getByRole("button", { name: "Add a milestone" }).first().click();
   await page.getByRole("dialog").getByLabel("What happened?").fill("First steps");
   await save(page);
   await page.getByRole("button", { name: "Edit First steps" }).click();
@@ -136,6 +159,16 @@ test("the web page: every part of Bloom, name ideas, an edit, a restart and a ph
     await page.getByRole("button", { name: section }).click();
     await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
   }
+  // The hosted Bloom's look, light and dark: Poppins headings, the yellow primary, stone neutrals.
+  const look = () => page.evaluate(() => ({
+    background: getComputedStyle(document.body).backgroundColor,
+    heading: getComputedStyle(document.querySelector("h1")!).fontFamily,
+    fonts: document.fonts.check("700 16px Poppins") && document.fonts.check("16px Inter"),
+  }));
+  expect(await look()).toEqual({ background: "rgb(255, 255, 255)", heading: expect.stringMatching(/^Poppins/), fonts: true });
+  await page.emulateMedia({ colorScheme: "dark" });
+  expect((await look()).background).toBe("rgb(12, 10, 9)");
+  await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 390, height: 844 });
   for (const section of ["Baby names", "First foods", "Daily logs"]) {
     await page.getByRole("button", { name: section }).click();
@@ -203,6 +236,8 @@ test("inside a strict host: cards, the whole app at a record, view-only tools an
     await host.mount("show_food_progress", {});
     await expect(view.getByText("of 100 foods")).toBeVisible();
     await expect(view.getByText("Avocado")).toBeVisible();
+    // Pictures come through the host (get_food_pictures), since the frame can't reach the network.
+    await expect(view.locator('[data-picture="avocado"] img')).toHaveAttribute("src", /^data:image\/webp;base64,/);
 
     // The whole app, opened at one entry: it's selected, and the person removes it from the view.
     await host.mount("open_bloom", { path: `/entries/${steps.id}` });
@@ -214,6 +249,15 @@ test("inside a strict host: cards, the whole app at a record, view-only tools an
     await view.getByRole("button", { name: "Remove", exact: true }).click();
     await expect(view.getByText("Removed First steps.")).toBeVisible();
     expect(((await host.call("list_milestones", {})).structuredContent!.result as unknown[]).length).toBe(0);
+
+    // The catalog's pictures in the whole app, dark as Ri shows it.
+    const pip = ((await host.call("list_children", {})).structuredContent!.result as { id: string; name: string }[]).find((child) => child.name === "Pip")!;
+    await host.mount("open_bloom", { path: `/children/${pip.id}/foods` }, { theme: "dark" });
+    await expect(view.locator("html")).toHaveAttribute("data-theme", "dark");
+    expect(await view.locator("body").evaluate((body) => getComputedStyle(body).backgroundColor)).toBe("rgb(12, 10, 9)");
+    await view.getByRole("button", { name: "Track food" }).click();
+    await expect(view.locator('[data-food="banana"] img')).toHaveAttribute("src", /^data:image\/webp;base64,/);
+    await expect(view.locator('[data-food="avocado"]')).toHaveAttribute("data-tried", "liked");
 
     // A question for the chat is a draft the person sends, never a message sent for them.
     await host.mount("open_bloom", { path: "/names" });

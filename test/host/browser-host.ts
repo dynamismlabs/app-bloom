@@ -19,7 +19,7 @@ import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 type ToolResult = { isError?: boolean; content: { type: string; text?: string }[]; structuredContent?: Record<string, unknown>; _meta?: Record<string, unknown> };
 type Tool = { name: string; _meta?: { ui?: { visibility?: string[] } } };
 /** `refuseLinks` advertises open-link but refuses every link, as a host that opens only some does. */
-export interface HostOptions { draft?: boolean; openLinks?: boolean; refuseLinks?: boolean; download?: boolean; deepLink?: string }
+export interface HostOptions { draft?: boolean; openLinks?: boolean; refuseLinks?: boolean; download?: boolean; deepLink?: string; theme?: "light" | "dark" }
 declare global {
   interface Window {
     mcpFixture: {
@@ -76,7 +76,7 @@ window.mcpFixture = {
     frame.setAttribute("sandbox", "allow-scripts");
     document.body.appendChild(frame);
     const hostContext: McpUiHostContext = {
-      theme: "light", displayMode: "inline", availableDisplayModes: ["inline", "fullscreen"], locale: "en-US", platform: "desktop",
+      theme: options.theme ?? "light", displayMode: "inline", availableDisplayModes: ["inline", "fullscreen"], locale: "en-US", platform: "desktop",
       toolInfo: { tool: { name: tool, inputSchema: { type: "object" } } },
       styles: { variables: { "--color-text-primary": "rgb(17, 17, 17)" } as NonNullable<McpUiHostContext["styles"]>["variables"] },
       ...(options.deepLink ? { "openai/deepLink": { url: options.deepLink } } : {}),

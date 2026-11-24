@@ -5,12 +5,14 @@
  *
  * Deleting is the person's own decision: those tools are view-only
  * (`visibility: ["app"]`), so the screens offer them and a host that follows
- * MCP Apps keeps them from its model.
+ * MCP Apps keeps them from its model. So is `get_food_pictures`, which only
+ * the screens need.
  */
 import { defineAction, type Action } from "@app-builder/core";
 import { z } from "zod/v3";
 import { catalog, categoryOrder, searchCatalog } from "./catalog";
 import { DEFAULT_FOOD_GOAL, type Kind } from "./fields";
+import { PICTURE_BATCH, foodPictures } from "./pictures";
 import * as store from "./store";
 import { suggestNamesAction } from "./suggest";
 
@@ -183,6 +185,13 @@ export const actions: Action[] = [
     }),
     output: z.array(z.object({ name: z.string(), category: z.string(), slug: z.string() })), ...common, effect: "read", retry: "safe",
     handler: async (_ctx, input) => searchCatalog(input.query, input.category).slice(0, input.limit),
+  }),
+  defineAction({
+    name: "get_food_pictures", title: "Food pictures",
+    description: "Pictures of catalog foods by slug, as WebP data URLs, for Bloom's own screens. A slug without a picture is left out.",
+    input: z.object({ slugs: z.array(z.string().max(80)).min(1).max(PICTURE_BATCH) }),
+    output: z.object({ pictures: z.record(z.string()) }), ...common, effect: "read", retry: "safe", visibility: ["app"],
+    handler: async (_ctx, input) => ({ pictures: foodPictures(input.slugs) }),
   }),
   defineAction({
     name: "get_food_progress", title: "First-food progress", description: "Count the distinct foods a child has tried across their whole history, against their goal and goal date, with each food's latest reaction. It counts, it doesn't advise.",

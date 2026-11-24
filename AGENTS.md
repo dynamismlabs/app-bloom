@@ -19,15 +19,19 @@ Bloom is one family's baby journal: a baby name shortlist, and for each child th
 - `src/app.ts`: the application: actions, views, prompts, records, sources, the hub request and the migrations, all from `src/bloom`.
 - `src/schema.ts`: the three tables (`children`, `baby_names`, `entries`), the draft's columns unchanged. `src/bloom/migrations.ts` holds their SQL.
 - `src/bloom/store.ts`: every read and write. It applies the account (`user_id`) and the connection's sources in every query.
-- `src/bloom/actions.ts`: the actions, with strict `zod/v3` input and output.
+- `src/bloom/actions.ts`: the actions, with strict `zod/v3` input and output. `get_food_pictures` is view-only: only the screens need it.
 - `src/bloom/views.ts`: `show_baby_names`, `show_bloom_journal`, `show_food_progress`. `open_bloom` is the core's.
 - `src/bloom/records.ts`: the paths `open_bloom` opens and the @ menu's records.
 - `src/bloom/suggest.ts`: name ideas through Ri's `ri__ai_text`.
 - `src/bloom/prompts.ts`: Suggest baby names, First-foods check-in, Daily recap.
-- `src/bloom/catalog.ts`, `foods.json`: the 385 foods (names and categories only). `fields.ts`: labels and small helpers shared with the screens.
-- `src/view/workspace.tsx`: the whole app (the draft's screen, routed by path). `src/view/cards.tsx`: the cards. `src/screens.tsx` routes them.
+- `src/bloom/catalog.ts`, `foods.json`: the 385 foods (names and categories). `fields.ts`: labels and small helpers shared with the screens.
+- `src/bloom/pictures.ts`, `food-pictures.json`: the hosted Bloom's food pictures (made for it with GPT-4o) as 96 px WebP, one per catalog food except Other, served by `get_food_pictures`. Server only: never import it from `src/view`, or 570 KB lands in the view.
+- `src/bloom/popular-names.ts`, `popular-names.json`: the SSA's 1,000 most given girls' and boys' names of 2024 (public domain), for Popular names and each name's rank.
+- `scripts/import-original-content.mjs`: how both JSON files were made, from the hosted Bloom's pictures and the SSA's `yob2024.txt`. Run it only to change the picture size or take a newer year.
+- `src/view/workspace.tsx`: the shell (sidebar, header, routing by path) and the editor. `names.tsx`, `foods.tsx` (the Solid Food Tracker: timeline and Track food) and `journal.tsx` (daily logs, milestones, the entry card) are the sections. `food-picture.tsx` loads pictures in batches as they near the screen. `ui.tsx`: shared pieces, icons and the logo. `format.ts`: labels and dates. `src/view/cards.tsx`: the cards. `src/screens.tsx` routes them.
+- `src/styles.css`: the hosted Bloom's look (shadcn/ui stone with a yellow primary, Poppins over Inter) as tokens for light and dark. `src/fonts/`: Inter and Poppins with their OFL licenses, inlined into the CSS by `vite.config.ts`.
 - `fixtures/connectors.json`: the fictional hub `APP_CONNECTORS=fixtures` serves (and `change` checks with): `ri__ai_text` answering with name ideas.
-- `test/*.test.ts`: records and rules (`journal`), what each connection sees (`access`), the MCP surface and prompts (`mcp`), name ideas through the hub (`suggest`). `test/host/*` are copies of the kit's test host and OAuth helper, which the core package doesn't ship.
+- `test/*.test.ts`: records and rules (`journal`), what each connection sees (`access`), the MCP surface, pictures, popular names and prompts (`mcp`), name ideas through the hub (`suggest`). `test/host/*` are copies of the kit's test host and OAuth helper, which the core package doesn't ship. Bloom's copy of the host takes a `theme` option, to check the view dark as Ri shows it.
 
 ## Who is calling
 
@@ -38,6 +42,10 @@ Bloom is one family's baby journal: a baby name shortlist, and for each child th
 ## The host grant
 
 Since core 0.2.3, a host that installed Bloom (Ri on the Ri Home's computer) can allow itself with the key in the data directory (`host-key`, `hostKeyPath` in `status --json`), so connecting works when Ri is used from a laptop or phone. Bloom needs nothing for it. A host grant covers all of Bloom (read, or read and make changes). A connection limited to some children still goes through the consent screen. The key is the host's: never read, copy or commit it, or use it to connect anything yourself.
+
+## The look
+
+Bloom looks like the hosted Bloom (`~/dynamism/bloom`, its `globals.css` and food tracker): its logo, white or near-black stone, a yellow primary, Poppins headings over Inter, cards with 0.75rem corners, a centered page title with a badge and yellow last words. Use the tokens in `src/styles.css` (`bg-primary`, `text-muted-foreground`, `bg-liked-soft` and the rest), never fixed colors in the screens, so light and dark both work. Inside a host the theme is the host's (`data-theme`: Ri is dark and sends no style variables), in the browser the system's. Never set `color-scheme`. A view can't load files, so pictures come through `get_food_pictures` and fonts are inlined.
 
 ## The hub
 
@@ -51,7 +59,7 @@ Bloom asks Ri's hub for one tool, `ri__ai_text`, for name ideas in its own scree
 - Writes are single statements or one `batch` (removing a child), so Bloom stays on the D1-compatible database and can run on Cloudflare. If a change needs a transaction that reads its own writes, use the core's `transaction()` and declare `platforms: ["node"]`.
 - Bloom records what the person tells it. No medical, feeding or allergy advice anywhere: a reaction is an observation. Never let a model fill in a name's meaning or origin.
 - Append migrations to `src/bloom/migrations.ts` (`app-0002` next). Applied SQL is immutable and checksum-checked; one statement per `-- statement-breakpoint`.
-- Fixtures, previews, tests and examples are fictional. This repository is public.
+- Fixtures, previews, tests and examples are fictional. This repository is public. Pictures, data and fonts come in only when they're Trey's own, public domain or openly licensed, said in the README and `docs/parity.md`.
 - Copy: no em or long dashes, avoid semicolons, no sparkle or wand icons.
 
 ## Hosting

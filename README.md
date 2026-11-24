@@ -6,13 +6,15 @@ Bloom is a small, private baby journal. It runs on your own computer as its own 
 
 ## What it does
 
-- **Baby names**: a shortlist with each name's gender, origin, meaning and notes as you know them. Favorite, pass on or choose a name, filter by status and search. **Get name ideas** asks your own model, through Ri, for names that fit what you're looking for, your shortlist and your other children's names. Nothing is saved until you add one.
-- **First foods**: a catalog of 385 foods by category, and any food of your own. Log the amount, the reaction you saw (liked, neutral, disliked, allergy or sensitivity) and notes. Progress counts distinct foods against each child's goal, by a goal date or their first birthday. The catalog view shows what each child has tried.
+- **Baby names**: a shortlist with each name's gender, origin, meaning and notes as you know them. Like (thumbs up), pass on or choose a name (the crown), see how the list stands, filter by status and search. **Popular names** lists the 1,000 names most given to girls and to boys born in the U.S. in 2024, to like or pass on from there, and each name on your list shows its rank. **Get name ideas** asks your own model, through Ri, for names that fit what you're looking for, your shortlist and your other children's names. Nothing is saved until you add one.
+- **First foods**: a catalog of 385 foods by category, each with its picture, and any food of your own. **Track food** picks several foods at once, then records the meal's date and time and each food's amount, the reaction you saw (liked, neutral, disliked, allergy or sensitivity) and notes. Progress counts distinct foods against each child's goal, by a goal date or their first birthday. The catalog shows what each child has tried.
 - **Daily logs**: sleep, nursing, feeding, diapers, pumping, medication, temperature, growth, potty and symptoms, with times and amounts.
 - **Milestones**: a dated journal of firsts, with notes.
 - **Child profiles**: name, birthday or due date, food goal and notes.
 
 Bloom records what you tell it. It gives no medical, feeding or allergy advice.
+
+It looks like the hosted Bloom: its logo, yellow on white or near black, Poppins headings over Inter. Inside an assistant it follows the host's light or dark theme, and in a browser your system's.
 
 ## In an assistant
 
@@ -57,4 +59,8 @@ pnpm test:host
 
 ## License
 
-MIT
+MIT. Also in this repository:
+
+- The food pictures and the logo are the hosted Bloom's own. The pictures were made for it with GPT-4o.
+- The popular names are the U.S. Social Security Administration's national baby names data for 2024, which is public domain.
+- Inter and Poppins are under the SIL Open Font License ([src/fonts](src/fonts)).

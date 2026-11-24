@@ -1,38 +1,33 @@
 /**
- * Bloom's whole app: the shortlist, and each child's first foods, daily logs
- * and milestones. The November draft's screens, on the kit's client: the same
- * screen in the person's browser and inside an assistant's view, where it
- * reaches Bloom only through the host's tool calls.
+ * Bloom's whole app: the shortlist, and each child's first foods, daily logs and milestones, in the
+ * hosted Bloom's look (a sidebar, a page that opens with a badge and a Poppins title, then one card).
+ * The same screen runs in the person's browser and inside an assistant's view, where it reaches
+ * Bloom only through the host's tool calls.
  *
- * Every place has its own path, so `open_bloom`, host links and Open in
- * browser land on it: /names, /names/<id>, /children/<id>/<foods|logs|milestones>
- * and /entries/<id>.
+ * Every place has its own path, so `open_bloom`, host links and Open in browser land on it: /names,
+ * /names/<id>, /children/<id>/<foods|logs|milestones> and /entries/<id>.
  */
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { AskInChat, Button, Form, Modal, OpenInBrowser, PendingSaves, useAction, useAppClient } from "@app-builder/core/react";
-import { catalog, categoryOrder, CUSTOM_CATEGORY } from "../bloom/catalog";
+import { AskInChat, Form, Modal, OpenInBrowser, PendingSaves, useAction, useAppClient } from "@app-builder/core/react";
+import { catalog } from "../bloom/catalog";
 import {
   DEFAULT_FOOD_GOAL, genders, kindSection, listAction, localDate, logTypes, nameStatuses, reactions, saveAction, sectionKind, sections,
   type Kind, type Section,
 } from "../bloom/fields";
 import type { FoodProgress } from "../bloom/store";
 import type { BabyName, Child, Entry } from "../schema";
+import { label, message } from "./format";
+import { FoodsSection } from "./foods";
+import { JournalSection } from "./journal";
+import { NamesSection } from "./names";
+import { buttonClass, cx, fieldClass, Icon, Logo, type IconName } from "./ui";
 
-const symbols: Record<Section, string> = { names: "✳", foods: "◒", logs: "≋", milestones: "✧" };
-const titles: Record<Section, [string, string]> = {
-  names: ["A name to grow into.", "Gather the names you love. Let the right one find its way."],
-  foods: ["A world of first tastes.", "Every new flavor is a small adventure."],
-  logs: ["Find your little rhythm.", "The feeds, naps and everyday details worth keeping."],
-  milestones: ["The little things are big.", "First steps, new words and moments you want to remember."],
-};
-const addLabel: Record<Section, string> = { names: "Add a name", foods: "Log a food", logs: "Add a log", milestones: "Add a milestone" };
-const singular: Record<Kind, string> = { food: "a first food", log: "a daily log", milestone: "a milestone" };
+const sectionIcons: Record<Section, IconName> = { names: "heart", foods: "apple", logs: "clock", milestones: "flag" };
+const singular: Record<Kind, string> = { food: "a food", log: "a daily log", milestone: "a milestone" };
 const UUID = "[0-9a-f-]{36}";
 
-export const readableDate = (date: string) => new Date(date + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-const label = <T extends Record<string, string>>(labels: T, key: string) => labels[key as keyof T] ?? key;
-const message = (error: unknown) => error instanceof Error ? error.message : "Please try again.";
+export { readableDate } from "./format";
 
 /** Where a path puts the person. */
 export function placeOf(pathname: string): { section: Section; childId?: string; nameId?: string; entryId?: string } {
@@ -46,7 +41,7 @@ export function placeOf(pathname: string): { section: Section; childId?: string;
   return { section: section ?? "names" };
 }
 
-type Editing =
+export type Editing =
   | { type: "child"; record?: Child }
   | { type: "name"; record?: BabyName; draft?: Partial<BabyName> }
   | { type: Kind; record?: Entry; draft?: Partial<Entry> };
@@ -69,7 +64,7 @@ export function Workspace() {
   const progress = useAction<FoodProgress>("get_food_progress", { childId }, { enabled: section === "foods" && !!childId });
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
-  const [foodView, setFoodView] = useState<"journal" | "catalog">("journal");
+  const [foodView, setFoodView] = useState<"timeline" | "track">("timeline");
   const [editing, setEditing] = useState<Editing | null>(null);
   const [selected, setSelected] = useState("");
   const [notice, setNotice] = useState("");
@@ -79,7 +74,7 @@ export function Workspace() {
   useEffect(() => { if (opened.data) setRememberedChild(opened.data.childId); }, [opened.data]);
   // A path to a record selects it; leaving a section clears the selection.
   useEffect(() => { setSelected(place.nameId ?? place.entryId ?? ""); }, [place.nameId, place.entryId]);
-  useEffect(() => { setQuery(""); setFilter("all"); setFoodView("journal"); setIdeas(false); }, [section]);
+  useEffect(() => { setQuery(""); setFilter("all"); setFoodView("timeline"); setIdeas(false); }, [section]);
   useEffect(() => () => client.select(null), [client.select]);
   const selectedRecord = section === "names" ? names.data?.find((name) => name.id === selected) : journal.data?.find((entry) => entry.id === selected) ?? (opened.data?.id === selected ? opened.data : undefined);
   useEffect(() => {
@@ -101,7 +96,7 @@ export function Workspace() {
     filters: {
       ...(filter !== "all" ? { [section === "names" ? "Status" : section === "foods" ? "Reaction" : "Type"]: label({ ...nameStatuses, ...reactions, ...logTypes }, filter) } : {}),
       ...(query ? { Search: query } : {}),
-      ...(section === "foods" && foodView === "catalog" ? { View: "Catalog" } : {}),
+      ...(section === "foods" && foodView === "track" ? { View: "Track food" } : {}),
     },
   }), [client.setSection, section, child?.name, here, filter, query, foodView]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -113,115 +108,70 @@ export function Workspace() {
     navigate(section === "names" ? `/names/${id}` : `/entries/${id}`, { replace: true });
   };
   const go = (next: Section) => { setSelected(""); setNotice(""); navigate(sectionPath(next)); };
+  const pickChild = (id: string) => { setRememberedChild(id); setSelected(""); if (section !== "names") navigate(sectionPath(section, id)); };
 
-  const visibleNames = (names.data ?? []).filter((name) => (filter === "all" || name.status === filter)
-    && `${name.name} ${name.origin} ${name.meaning} ${name.notes}`.toLowerCase().includes(query.toLowerCase()));
   const entries = (journal.data ?? []).filter((entry) => (filter === "all" || entry.reaction === filter || entry.logType === filter)
     && `${entry.title} ${entry.notes} ${entry.amount} ${label(logTypes, entry.logType)}`.toLowerCase().includes(query.toLowerCase()));
-  const loading = section === "names" ? names.loading : kind && childId ? journal.loading : children.loading;
   const errors = [children.error, section === "names" ? names.error : journal.error, section === "foods" ? progress.error : "", place.entryId ? opened.error : ""].filter(Boolean);
   const csv = () => {
     const cell = (value: string) => /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
     return ["Date,Time,Title,Type,Reaction,Amount,Notes", ...entries.map((entry) => [entry.date, entry.time, entry.title, entry.kind === "log" ? label(logTypes, entry.logType) : entry.kind === "food" ? entry.category : "Milestone", label(reactions, entry.reaction), entry.amount, entry.notes].map(cell).join(","))].join("\n");
   };
+  const picker = profiles.length > 0 && <label className="w-full sm:w-48">
+    <span className="sr-only">Child</span>
+    <select id="child-select" className={fieldClass} value={childId} onChange={(event) => pickChild(event.target.value)}>
+      {profiles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+    </select>
+  </label>;
+  const shared = { child, picker, selected, onChoose: choose, onAddChild: () => setEditing({ type: "child" }), onEditChild: () => child && setEditing({ type: "child", record: child }), onChanged: changed };
 
-  return <div className="bloom-shell">
-    <aside className="sidebar">
-      <Link to="/names" className="brand"><span className="bloom-mark" aria-hidden="true">✳</span><span>bloom<small>room to grow</small></span></Link>
-      <p className="nav-label">YOUR LITTLE WORLD</p>
-      <nav aria-label="Bloom">
-        {(Object.keys(sections) as Section[]).map((key) => <button key={key} className={section === key ? "nav-item active" : "nav-item"} aria-current={section === key ? "page" : undefined} onClick={() => go(key)}>
-          <span aria-hidden="true">{symbols[key]}</span>{sections[key]}
+  return <div className="flex min-h-dvh flex-col bg-background text-foreground md:flex-row">
+    <aside className="flex shrink-0 flex-col gap-5 border-b border-sidebar-border bg-sidebar p-3 text-sidebar-foreground md:sticky md:top-0 md:h-dvh md:w-60 md:gap-6 md:border-b-0 md:border-r md:p-4">
+      <Link to="/names" className="flex items-center px-2 pt-1 text-foreground" aria-label="Bloom"><Logo className="h-6 w-auto" /></Link>
+      <nav aria-label="Bloom" className="grid grid-cols-4 gap-1 md:grid-cols-1">
+        {(Object.keys(sections) as Section[]).map((key) => <button key={key} type="button" aria-current={section === key ? "page" : undefined} onClick={() => go(key)}
+          className={cx("flex flex-col items-center gap-1 rounded-md px-1 py-2 text-xs font-medium transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:flex-row md:gap-2.5 md:px-2 md:text-sm",
+            section === key && "bg-sidebar-accent text-sidebar-accent-foreground")}>
+          <Icon name={sectionIcons[key]} className="h-4 w-4" />{sections[key]}
         </button>)}
       </nav>
-      <div className="family-box">
-        <p className="nav-label">YOUR FAMILY</p>
-        {profiles.length ? <>
-          <label className="sr-only" htmlFor="child-select">Child</label>
-          <select id="child-select" value={childId} onChange={(event) => { setRememberedChild(event.target.value); setSelected(""); if (section !== "names") navigate(sectionPath(section, event.target.value)); }}>
-            {profiles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-          {child && <button className="text-button" onClick={() => setEditing({ type: "child", record: child })}>Edit profile and goals</button>}
-        </> : <p>A little space for each child.</p>}
-        <button className="text-button" onClick={() => setEditing({ type: "child" })}>＋ Add a child</button>
+      <div className="flex flex-wrap items-center gap-1 md:block md:space-y-1">
+        <p className="hidden px-2 pb-1 text-xs font-medium text-muted-foreground md:block">Your family</p>
+        {profiles.map((item) => <button key={item.id} type="button" onClick={() => pickChild(item.id)} aria-pressed={item.id === childId}
+          className={cx("flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-sidebar-accent md:w-full", item.id === childId && section !== "names" && "font-medium text-sidebar-accent-foreground")}>
+          <Icon name="baby" className="h-4 w-4 text-muted-foreground" /><span className="truncate">{item.name}</span>
+        </button>)}
+        {child && <button type="button" className="hidden w-full rounded-md px-2 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground md:block" onClick={() => setEditing({ type: "child", record: child })}>Edit {child.name}’s profile</button>}
+        <button type="button" className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground md:w-full" onClick={() => setEditing({ type: "child" })}>
+          <Icon name="plus" className="h-4 w-4" />Add a child
+        </button>
       </div>
-      <div className="sidebar-foot"><span>One day at a time.</span></div>
+      <p className="mt-auto hidden px-2 text-xs text-muted-foreground md:block">{client.embedded ? "Your family’s baby journal." : client.localOwner ? "Kept on this computer." : "Your private family journal."}</p>
     </aside>
-    <main className="main-content">
-      <header className="topbar">
-        <span>{sections[section]}</span>
-        <span className="header-links">
-          {client.embedded && <OpenInBrowser className="text-button" />}
-          <Link className="text-button" to="/settings">Settings</Link>
-          {!client.embedded && <span className="private-label">{client.localOwner ? "Kept on this computer" : "Your private family journal"}</span>}
+    <main className="min-w-0 flex-1">
+      <header className="flex h-14 items-center justify-between gap-3 border-b px-4 md:px-6">
+        <span className="truncate text-sm font-medium">{sections[section]}</span>
+        <span className="flex items-center gap-1">
+          {client.embedded && <OpenInBrowser className={buttonClass.ghost} />}
+          <Link className={buttonClass.ghost} to="/settings">Settings</Link>
         </span>
       </header>
-      <div className="page-body">
-        <div className="hero">
-          <div>
-            <p className="eyebrow">{section === "names" ? "DREAMING OF WHAT'S NEXT" : child ? `GROWING WITH ${child.name.toUpperCase()}` : "THE EVERYDAY MAGIC"}</p>
-            <h1>{titles[section][0]}</h1>
-            <p className="subtitle">{titles[section][1]}</p>
-          </div>
-          <div className="hero-actions">
-            <Button className="primary" onClick={() => setEditing(section === "names" ? { type: "name" } : profiles.length ? { type: sectionKind[section] } : { type: "child" })}>＋ {addLabel[section]}</Button>
-            {section === "names" && <button className="text-button" onClick={() => setIdeas((open) => !open)}>{ideas ? "Hide name ideas" : "Get name ideas"}</button>}
-          </div>
-        </div>
+      <div className="mx-auto w-full max-w-5xl px-4 pb-10 pt-8 md:px-8">
         <PendingSaves />
-        {section === "names" && <div className="stats">
-          <div><strong>{names.data?.filter((name) => name.status !== "passed").length ?? 0}</strong><span>names to dream on</span></div>
-          <div><strong>{names.data?.filter((name) => name.status === "favorite").length ?? 0}</strong><span>close to your heart</span></div>
-          <div className="stat-note">A little list.<br />A whole lot of possibility.</div>
-        </div>}
-        {section === "names" && ideas && <NameIdeas onAdd={(idea) => setEditing({ type: "name", draft: idea })} />}
-        {section === "foods" && child && progress.data && <ProgressPanel progress={progress.data} />}
-        {section === "foods" && child && <div className="view-switch" role="tablist" aria-label="First foods">
-          <button role="tab" aria-selected={foodView === "journal"} className={foodView === "journal" ? "tab active" : "tab"} onClick={() => setFoodView("journal")}>Tried</button>
-          <button role="tab" aria-selected={foodView === "catalog"} className={foodView === "catalog" ? "tab active" : "tab"} onClick={() => setFoodView("catalog")}>Food catalog</button>
-        </div>}
-        {!(section === "foods" && foodView === "catalog") && <div className="toolbar">
-          {section === "names"
-            ? <Tabs label="Name status" value={filter} onChange={setFilter} options={{ all: "All names", favorite: "Favorites", considering: "Considering", chosen: "Chosen", passed: "Passed" }} />
-            : section === "foods" ? <Tabs label="Reaction" value={filter} onChange={setFilter} options={{ all: "All foods", ...reactions }} />
-            : section === "logs" ? <select aria-label="Log type" className="filter-select" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">Every log</option>{Object.entries(logTypes).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select>
-            : <p className="journal-label">{child ? `${child.name}’s milestones` : "Family journal"}</p>}
-          <input type="search" aria-label="Search" placeholder={section === "names" ? "Find a name…" : "Search the journal…"} value={query} onChange={(event) => setQuery(event.target.value)} />
-        </div>}
-        {notice && <p className="notice" role="status">{notice}</p>}
-        {errors.map((text, index) => <p className="error" role="alert" key={index}>{text} <button className="text-button" onClick={() => void refresh()}>Try again</button></p>)}
-        {section === "foods" && foodView === "catalog" && child
-          ? <Catalog progress={progress.data} onLog={(name) => setEditing({ type: "food", draft: { title: name } })} />
-          : loading ? <p className="loading" role="status">Opening your little world…</p>
-          : section === "names" ? (visibleNames.length
-            ? <div className="name-grid">{visibleNames.map((name, index) => <NameCard key={name.id} name={name} tint={index % 4} selected={selected === name.id}
-              onChoose={() => choose(name.id)} onEdit={() => setEditing({ type: "name", record: name })} onChanged={changed} />)}</div>
-            : <Empty title={query || filter !== "all" ? "No names match." : "Your shortlist starts with a spark."}
-              text={query || filter !== "all" ? "Try another name, origin or status." : "Add a name you love, or get a few ideas to start."} />)
-          : !profiles.length ? <Empty title="Who’s growing with you?" text="Add a child profile to start their first foods, daily logs and milestones." />
-          : entries.length ? <div className="timeline">{entries.map((entry) => <article key={entry.id} data-record={entry.id} className={selected === entry.id ? "journal-card selected" : "journal-card"}>
-              <span className="event-symbol" aria-hidden="true">{symbols[section]}</span>
-              <div className="event-body">
-                <button className="record-select" aria-pressed={selected === entry.id} onClick={() => choose(entry.id)}>
-                  <span className="entry-date">{readableDate(entry.date)}{entry.time && ` · ${entry.time}`}</span>
-                  <h2>{entry.title}</h2>
-                </button>
-                <div className="entry-meta">
-                  {entry.logType && <span className="pill">{label(logTypes, entry.logType)}</span>}
-                  {entry.kind === "food" && entry.category && <span className="pill">{entry.category}</span>}
-                  {entry.reaction && <span className={`pill reaction-${entry.reaction}`}>{label(reactions, entry.reaction)}</span>}
-                  {entry.amount && <span>{entry.amount}</span>}
-                </div>
-                {entry.notes && <p className="record-note">{entry.notes}</p>}
-              </div>
-              <button className="text-button" aria-label={`Edit ${entry.title}`} onClick={() => setEditing({ type: entry.kind, record: entry })}>Edit ↗</button>
-            </article>)}
-            {(journal.data?.length ?? 0) === 500 && <p className="notice">Showing the latest 500 entries. An assistant can read older dates with the journal tools.</p>}
-          </div>
-          : <Empty title={query || filter !== "all" ? "No moments match." : "Make room for a first."} text={query || filter !== "all" ? "Try another word or filter." : "This journal is ready for its first little moment."} />}
-        <footer className="page-footer">
-          <span>Small moments. A beautiful story.</span>
-          <span className="footer-actions">
+        {notice && <p className="mb-4 rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-sm" role="status">{notice}</p>}
+        {errors.map((text, index) => <p className="error mb-4" role="alert" key={index}>{text} <button type="button" className="text-button" onClick={() => void refresh()}>Try again</button></p>)}
+        {section === "names"
+          ? <NamesSection names={names.data ?? []} loading={names.loading} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} ideas={ideas} setIdeas={setIdeas}
+            selected={selected} onChoose={choose} onEdit={(record, draft) => setEditing({ type: "name", record, draft })} onChanged={changed} />
+          : section === "foods"
+            ? <FoodsSection {...shared} hasChildren={profiles.length > 0} loading={journal.loading || children.loading} entries={entries} total={journal.data?.length ?? 0} progress={progress.data}
+              view={foodView} setView={setFoodView} filter={filter} setFilter={setFilter} query={query} setQuery={setQuery}
+              onEdit={(record, draft) => setEditing({ type: "food", record, draft })} />
+            : <JournalSection {...shared} kind={sectionKind[section]} hasChildren={profiles.length > 0} loading={journal.loading || children.loading} entries={entries} total={journal.data?.length ?? 0}
+              filter={filter} setFilter={setFilter} query={query} setQuery={setQuery} onEdit={(record) => setEditing({ type: record?.kind ?? sectionKind[section], record })} />}
+        <footer className="mt-10 flex flex-col gap-3 border-t pt-5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <span className="flex items-center gap-2"><Logo className="h-3.5 w-auto text-foreground" /><span>Small moments, all in one place.</span></span>
+          <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {section === "names" && <AskInChat question="Help me find more baby names that fit my shortlist in Bloom.">Ask for name ideas in the chat</AskInChat>}
             {section === "foods" && child && <AskInChat question={`Which first foods could ${child.name} try next, from what's in Bloom?`}>Ask what to try next</AskInChat>}
             {section === "logs" && child && <AskInChat question={`Recap ${child.name}'s day in Bloom.`}>Ask for a recap</AskInChat>}
@@ -229,7 +179,6 @@ export function Workspace() {
               try { if (!await client.download({ name: `bloom-${section}.csv`, mimeType: "text/csv", text: csv() })) setNotice("The file wasn’t saved here. You can download it from Bloom in your browser."); }
               catch (error) { setNotice(message(error)); }
             }}>Download as CSV</button>}
-            <span>✳ bloom</span>
           </span>
         </footer>
       </div>
@@ -240,119 +189,6 @@ export function Workspace() {
       await changed(text);
     }} />}
   </div>;
-}
-
-function Tabs({ label: name, value, options, onChange }: { label: string; value: string; options: Record<string, string>; onChange(value: string): void }) {
-  return <div className="filter-tabs" role="group" aria-label={name}>{Object.entries(options).map(([key, text]) =>
-    <button key={key} className={value === key ? "tab active" : "tab"} aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>)}</div>;
-}
-
-function Empty({ title, text }: { title: string; text: string }) {
-  return <div className="empty-state"><span aria-hidden="true">✳</span><h2>{title}</h2><p>{text}</p></div>;
-}
-
-function NameCard({ name, tint, selected, onChoose, onEdit, onChanged }: { name: BabyName; tint: number; selected: boolean; onChoose(): void; onEdit(): void; onChanged(text: string): Promise<void> }) {
-  const client = useAppClient();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const setStatus = async (status: string) => {
-    setBusy(true); setError("");
-    try {
-      await client.call("update_baby_name", { id: name.id, expectedUpdatedAt: name.updatedAt, status });
-      await onChanged(`Marked ${name.name} as ${label(nameStatuses, status).toLowerCase()}.`);
-    } catch (error) { setError(message(error)); } finally { setBusy(false); }
-  };
-  return <article className={`name-card tint-${tint}${selected ? " selected" : ""}`} data-record={name.id}>
-    <div className="card-top">
-      <span className="pill">{genders[name.gender]}</span>
-      <button className="heart" aria-label={`Favorite ${name.name}`} aria-pressed={name.status === "favorite"} disabled={busy}
-        onClick={() => void setStatus(name.status === "favorite" ? "considering" : "favorite")}>{name.status === "favorite" ? "♥" : "♡"}</button>
-    </div>
-    <button className="name-select" onClick={onChoose} aria-pressed={selected}>
-      <h2>{name.name}</h2>
-      {name.origin && <p className="name-origin">{name.origin}</p>}
-      {name.meaning && <p>{name.meaning}</p>}
-      {name.notes && <p className="record-note">{name.notes}</p>}
-    </button>
-    {error && <p className="error" role="alert">{error}</p>}
-    <div className="card-bottom">
-      <select aria-label={`Status of ${name.name}`} className={`status status-${name.status}`} value={name.status} disabled={busy} onChange={(event) => void setStatus(event.target.value)}>
-        {Object.entries(nameStatuses).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
-      </select>
-      <button className="text-button" aria-label={`Edit ${name.name}`} onClick={onEdit}>Edit ↗</button>
-    </div>
-  </article>;
-}
-
-/** Name ideas from the person's own model, through Ri (suggest_baby_names). Nothing is saved until they add one. */
-function NameIdeas({ onAdd }: { onAdd(idea: Partial<BabyName>): void }) {
-  const client = useAppClient();
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ status: string; message: string; names: { name: string; gender: BabyName["gender"]; why: string }[] } | null>(null);
-  const [error, setError] = useState("");
-  return <section className="name-ideas" aria-label="Name ideas">
-    <Form onSubmit={async (form) => {
-      setBusy(true); setError("");
-      try { setResult(await client.call("suggest_baby_names", { wishes: String(form.get("wishes") ?? ""), gender: String(form.get("gender") ?? "any"), siblings: form.get("siblings") === "on" })); }
-      catch (error) { setError(message(error)); } finally { setBusy(false); }
-    }}>
-      <label>What are you looking for?<textarea name="wishes" rows={2} maxLength={1000} placeholder="Short and soft, a nod to a grandparent, easy to spell…" /></label>
-      <div className="form-grid">
-        <label>Gender<select name="gender" defaultValue="any"><option value="any">Any</option>{Object.entries(genders).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></label>
-        <label className="choice"><input type="checkbox" name="siblings" defaultChecked /> Go with my other children’s names</label>
-      </div>
-      <p className="hint">Ideas come from your own model through Ri. Bloom keeps only the names you add.</p>
-      <Button className="primary" disabled={busy}>{busy ? "Thinking…" : "Get ideas"}</Button>
-    </Form>
-    {error && <p className="error" role="alert">{error}</p>}
-    {result && <p className={result.status === "ok" ? "notice" : "error"} role="status">{result.message}</p>}
-    {!!result?.names.length && <ul className="idea-list">{result.names.map((idea) => <li key={idea.name}>
-      <div><strong>{idea.name}</strong> <span className="pill">{genders[idea.gender]}</span><p>{idea.why}</p></div>
-      <button className="text-button" onClick={() => onAdd({ name: idea.name, gender: idea.gender, notes: `Idea from my model: ${idea.why}` })}>Add…</button>
-    </li>)}</ul>}
-  </section>;
-}
-
-function ProgressPanel({ progress }: { progress: FoodProgress }) {
-  return <div className="food-progress">
-    <div>
-      <p className="eyebrow">NEW FLAVORS, LITTLE BY LITTLE</p>
-      <h2>{progress.tried}<span> / {progress.goal} foods</span></h2>
-      <p>{progress.goalDate ? `Aiming for ${readableDate(progress.goalDate)}${progress.goalDateFrom === "first birthday" ? ", the first birthday" : ""}.` : "Every taste counts. Add a birthday or a goal date to their profile."}</p>
-      {progress.reactions.allergy > 0 && <p className="allergy-note">{progress.reactions.allergy} marked as an allergy or sensitivity: {progress.foods.filter((food) => food.allergy).map((food) => food.name).join(", ")}.</p>}
-    </div>
-    <progress value={progress.tried} max={Math.max(progress.goal, progress.tried)} aria-label="Foods tried">{progress.tried} of {progress.goal}</progress>
-  </div>;
-}
-
-/** The catalog by category, with what this child has tried. */
-function Catalog({ progress, onLog }: { progress?: FoodProgress; onLog(name: string): void }) {
-  const [category, setCategory] = useState("");
-  const [query, setQuery] = useState("");
-  const tried = useMemo(() => new Map((progress?.foods ?? []).map((food) => [food.name.toLocaleLowerCase("en-US"), food])), [progress]);
-  const custom = (progress?.foods ?? []).filter((food) => food.category === CUSTOM_CATEGORY || !catalog.some((item) => item.name.toLocaleLowerCase("en-US") === food.name.toLocaleLowerCase("en-US")));
-  const words = query.toLocaleLowerCase("en-US").split(/\s+/).filter(Boolean);
-  const shown = catalog.filter((food) => (!category || food.category === category) && words.every((word) => food.name.toLocaleLowerCase("en-US").includes(word)));
-  const count = (name: string) => catalog.filter((food) => food.category === name && tried.has(food.name.toLocaleLowerCase("en-US"))).length;
-  return <section className="catalog" aria-label="Food catalog">
-    <div className="toolbar">
-      <select aria-label="Category" className="filter-select" value={category} onChange={(event) => setCategory(event.target.value)}>
-        <option value="">Every category ({catalog.length})</option>
-        {categoryOrder.map((name) => <option key={name} value={name}>{name} ({count(name)} of {catalog.filter((food) => food.category === name).length} tried)</option>)}
-      </select>
-      <input type="search" aria-label="Find a food" placeholder="Find a food…" value={query} onChange={(event) => setQuery(event.target.value)} />
-    </div>
-    <p className="hint">Names only: no feeding or medical guidance. A food that isn’t here can be logged by its own name.</p>
-    <ul className="catalog-grid">{shown.map((food) => {
-      const had = tried.get(food.name.toLocaleLowerCase("en-US"));
-      return <li key={food.slug} className={had ? "tried" : ""}>
-        <span><strong>{food.name}</strong><small>{food.category}{had ? ` · ${label(reactions, had.reaction)}${had.times > 1 ? ` · ${had.times} times` : ""}` : ""}</small></span>
-        <button className="text-button" aria-label={`Log ${food.name}`} onClick={() => onLog(food.name)}>{had ? "Log again" : "Log"}</button>
-      </li>;
-    })}</ul>
-    {!shown.length && <p className="loading">No food in the catalog matches. Log it by its own name with Log a food.</p>}
-    {!!custom.length && !category && !query && <p className="hint">Your own foods: {custom.map((food) => food.name).join(", ")}.</p>}
-  </section>;
 }
 
 function Editor({ editing, profiles, childId, onClose, onSaved }: { editing: Editing; profiles: Child[]; childId: string; onClose(): void; onSaved(text: string, removed?: string): Promise<void> }) {
@@ -417,7 +253,7 @@ function Editor({ editing, profiles, childId, onClose, onSaved }: { editing: Edi
         <label>Name<input name="name" required autoFocus maxLength={240} defaultValue={editing.record?.name ?? (draft as Partial<BabyName> | undefined)?.name} /></label>
         <div className="form-grid">
           <label>Gender<select name="gender" defaultValue={editing.record?.gender ?? (draft as Partial<BabyName> | undefined)?.gender ?? "unisex"}>{Object.entries(genders).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></label>
-          <label>Shortlist<select name="status" defaultValue={editing.record?.status ?? "considering"}>{Object.entries(nameStatuses).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></label>
+          <label>Shortlist<select name="status" defaultValue={editing.record?.status ?? (draft as Partial<BabyName> | undefined)?.status ?? "considering"}>{Object.entries(nameStatuses).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></label>
         </div>
         <label>Origin<input name="origin" maxLength={240} defaultValue={editing.record?.origin} placeholder="Optional, as you know it" /></label>
         <label>Meaning<input name="meaning" maxLength={1000} defaultValue={editing.record?.meaning} placeholder="Optional, as you know it" /></label>
@@ -433,7 +269,7 @@ function Editor({ editing, profiles, childId, onClose, onSaved }: { editing: Edi
           <label>Time<input type="time" name="time" defaultValue={editing.record?.time} /></label>
         </div>
         {editing.type === "food" && <label>Reaction<select name="reaction" defaultValue={editing.record?.reaction || "neutral"}>{Object.entries(reactions).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></label>}
-        {editing.type !== "milestone" && <label>{editing.type === "food" ? "Amount" : "Amount or measurement"}<input name="amount" maxLength={240} defaultValue={editing.record?.amount} placeholder={editing.type === "food" ? "A few spoonfuls" : "Optional, with its unit: 45 minutes, 120 ml"} /></label>}
+        {editing.type !== "milestone" && <label>{editing.type === "food" ? "Amount" : "Amount or measurement"}<input name="amount" maxLength={240} defaultValue={editing.record?.amount} placeholder={editing.type === "food" ? "e.g., 1/2 cup, 3 pieces, small portion" : "Optional, with its unit: 45 minutes, 120 ml"} /></label>}
       </>}
       <label>Notes<textarea name="notes" rows={3} maxLength={12000} defaultValue={editing.record?.notes ?? (editing.type === "name" ? draft?.notes : "")} placeholder="A little detail to remember…" /></label>
       {error && <p role="alert" className="error">{error}</p>}
@@ -443,8 +279,8 @@ function Editor({ editing, profiles, childId, onClose, onSaved }: { editing: Edi
             <button type="button" className="danger" disabled={busy} onClick={() => void remove()}>Remove</button>
             <button type="button" className="text-button" onClick={() => setConfirming(false)}>Keep it</button></span>
           : <button type="button" className="danger" disabled={busy} onClick={() => setConfirming(true)}>{editing.type === "child" ? "Remove child" : editing.type === "name" ? "Remove name" : "Delete entry"}</button>)}
-        <button type="button" className="secondary" disabled={busy} onClick={onClose}>Cancel</button>
-        <Button className="primary" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
+        <button type="button" className={buttonClass.outline} disabled={busy} onClick={onClose}>Cancel</button>
+        <button type="submit" className={buttonClass.primary} disabled={busy}>{busy ? "Saving…" : "Save"}</button>
       </div>
     </Form>
   </Modal>;

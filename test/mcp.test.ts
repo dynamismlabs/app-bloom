@@ -7,17 +7,19 @@ import { describe, expect, it } from "vitest";
 import { actionContract } from "@app-builder/core";
 import { application } from "../src/app";
 import { catalog, categoryOrder } from "../src/bloom/catalog";
+import { PICTURE_BATCH, foodPictures, pictureCount } from "../src/bloom/pictures";
+import { popularity, popularLists, popularYear } from "../src/bloom/popular-names";
 import { RECORD_PATHS } from "../src/bloom/records";
 import { connect, family, mcp, setup, tool } from "./helpers";
 
 const ACTIONS = [
   "list_children", "save_child", "update_child", "delete_child",
   "list_baby_names", "save_baby_name", "update_baby_name", "delete_baby_name", "suggest_baby_names",
-  "search_foods", "get_food_progress",
+  "search_foods", "get_food_pictures", "get_food_progress",
   "list_food_logs", "save_food_log", "list_daily_logs", "save_daily_log", "list_milestones", "save_milestone",
   "get_journal_entry", "update_journal_entry", "delete_journal_entry",
 ];
-const VIEW_ONLY = ["delete_child", "delete_baby_name", "suggest_baby_names", "delete_journal_entry"];
+const VIEW_ONLY = ["delete_child", "delete_baby_name", "suggest_baby_names", "get_food_pictures", "delete_journal_entry"];
 
 describe("the contract", () => {
   it("has Bloom's actions, with the person's own decisions view-only", () => {
@@ -32,6 +34,25 @@ describe("the contract", () => {
     expect(new Set(catalog.map((food) => food.name.toLowerCase())).size).toBe(385);
     expect(new Set(catalog.map((food) => food.slug)).size).toBe(385);
     expect([...new Set(catalog.map((food) => food.category))].sort()).toEqual([...categoryOrder].sort());
+  });
+
+  it("has a picture for every catalog food but Other", () => {
+    expect(pictureCount()).toBe(384);
+    expect(catalog.filter((food) => !foodPictures([food.slug])[food.slug]).map((food) => food.slug)).toEqual(["other"]);
+    for (const url of Object.values(foodPictures(catalog.map((food) => food.slug)))) expect(url).toMatch(/^data:image\/webp;base64,UklGR/);
+  });
+
+  it("carries the year's 1,000 most given girls' and boys' names, ranked", () => {
+    expect(popularYear).toBe(2024);
+    for (const list of [popularLists.girls, popularLists.boys]) {
+      expect(list).toHaveLength(1000);
+      expect(list.map((item) => item.rank)).toEqual(list.map((_, index) => index + 1));
+      expect(list.every((item, index) => index === 0 || item.count <= list[index - 1].count)).toBe(true);
+    }
+    expect(popularLists.girls[0]).toMatchObject({ name: "Olivia", rank: 1 });
+    expect(popularLists.boys[0]).toMatchObject({ name: "Liam", rank: 1 });
+    expect(popularity("  liam ")[0]).toMatchObject({ name: "Liam", list: "boys", rank: 1 });
+    expect(popularity("Not A Name")).toEqual([]);
   });
 
   it("keeps the instructions under the core's limit and names only real tools", () => {
@@ -71,6 +92,16 @@ describe("over MCP", () => {
     expect(progress.result.content[0].text).toBe("Pip has tried 1 of 100 foods (goal date 2027-02-03).");
     const opened = await mcp(token, "tools/call", { name: "open_bloom", arguments: { path: `/entries/${nap.id}` } });
     expect(opened.result.structuredContent).toMatchObject({ path: `/entries/${nap.id}` });
+  });
+
+  it("serves food pictures in batches, to a read-only connection too", async () => {
+    await setup();
+    const token = await connect({ write: false });
+    const pictures = await tool<{ pictures: Record<string, string> }>(token, "get_food_pictures", { slugs: ["banana", "other", "not-a-food", "banana"] });
+    expect(pictures.ok && Object.keys(pictures.value.pictures)).toEqual(["banana"]);
+    expect(pictures.ok && pictures.value.pictures.banana).toMatch(/^data:image\/webp;base64,/);
+    const many = await tool(token, "get_food_pictures", { slugs: catalog.slice(0, PICTURE_BATCH + 1).map((food) => food.slug) });
+    expect(many.ok).toBe(false);
   });
 
   it("offers records in the @ menu and reads one as markdown", async () => {
