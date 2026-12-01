@@ -1,4 +1,4 @@
-// Copied from the kit (tests/connections.ts at kit main e44b499), as People keeps its copy: an
+// Copied from the kit (tests/connections.ts at kit main e44b499), as CRM keeps its copy: an
 // assistant's whole OAuth connection to a running app, made the way a host makes one: register,
 // approve on the consent screen with a chosen access, exchange the code with PKCE.
 export async function approveInBrowser(authorizationURL: string, options: {

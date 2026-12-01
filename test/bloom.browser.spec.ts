@@ -279,7 +279,7 @@ test("inside a strict host: cards, the whole app at a record, view-only tools an
     // A question for the chat is a draft the person sends, never a message sent for them.
     await host.mount("open_bloom", { path: "/names" });
     // The footer sits at the bottom of the full-screen frame, where the kit's test host doesn't pass a real
-    // mouse click into the frame (People's K12), so this one click is dispatched.
+    // mouse click into the frame (CRM's K12), so this one click is dispatched.
     await view.getByRole("button", { name: "Ask for name ideas in the chat" }).dispatchEvent("click");
     await expect.poll(async () => JSON.stringify(await host.messages())).toContain("Help me find more baby names");
     await expect(view.getByText("It’s in the chat for you to edit and send.")).toBeVisible();

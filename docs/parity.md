@@ -5,7 +5,7 @@ Bloom existed twice before this port:
 - **The hosted Bloom**: a Next.js app with Supabase sign-in, a Hasura database, OpenAI for its chat and name generator, and Capacitor apps for phones. Its source is the reference here. None of its code or data is in this repository.
 - **The November draft** (`personal-app`, written November 11, 2026): Bloom's four tools rebuilt on App Builder core 0.2.0, with a `ri/` adapter for Ri's old import-package installer (`ri-ipc-v1`), which Ri has since removed.
 
-Bloom now runs on App Builder as its own MCP server with its own data, like People, Job Search, Travel and Bookmarks: core 0.2.4 from kit `d2b87bf` (vendored tarball sha256 `0d5eaa94…`), starter 0.2.0. It was ported on core 0.2.2 (kit `e44b499`) and moved to 0.2.3 with the kit's `upgrade`. Ri connects to it over OAuth like any assistant, and since 0.2.3 a Ri that installed Bloom can allow itself without a browser (see [Host grant](#host-grant-core-023)).
+Bloom now runs on App Builder as its own MCP server with its own data, like CRM, Job Search, Travel and Bookmarks: core 0.2.4 from kit `d2b87bf` (vendored tarball sha256 `0d5eaa94…`), starter 0.2.0. It was ported on core 0.2.2 (kit `e44b499`) and moved to 0.2.3 with the kit's `upgrade`. Ri connects to it over OAuth like any assistant, and since 0.2.3 a Ri that installed Bloom can allow itself without a browser (see [Host grant](#host-grant-core-023)).
 
 Each feature below is marked:
 
@@ -94,9 +94,9 @@ Each assistant connection chooses, on Bloom's consent screen, the name shortlist
 
 None blocked the port. Found along the way:
 
-- **The kit's strict test host doesn't take a real click near the bottom of a full-screen frame** (People's K12, seen again). Bloom's footer button is there, so its test dispatches that one click.
-- **The test host and the OAuth helper aren't in the core package**, so Bloom copies them into `test/host/` from kit `e44b499`, as People does.
-- **`create` run from an app's installed core packs a different tarball.** Run from People's `node_modules`, `create` packed a 0.2.2 core with sha256 `ae3ef390…`, not the vendored `598743c1…`, though the code is the same build. The vendored tarball was copied in and the lockfile relocked by hand. A `create --core <tarball>` option, or packing reproducibly, would make this a single step.
+- **The kit's strict test host doesn't take a real click near the bottom of a full-screen frame** (CRM's K12, seen again). Bloom's footer button is there, so its test dispatches that one click.
+- **The test host and the OAuth helper aren't in the core package**, so Bloom copies them into `test/host/` from kit `e44b499`, as CRM does.
+- **`create` run from an app's installed core packs a different tarball.** Run from CRM's `node_modules`, `create` packed a 0.2.2 core with sha256 `ae3ef390…`, not the vendored `598743c1…`, though the code is the same build. The vendored tarball was copied in and the lockfile relocked by hand. A `create --core <tarball>` option, or packing reproducibly, would make this a single step.
 - **`open_<app>`'s path description:** the core adds ". Leave it out…" after `records.paths`, so paths that end in a period read "entry.. Leave". Bloom's don't end in one.
 - **Ri:** `ri__ai_text` needs Ri's harness to be Claude, otherwise it answers `unsupported`. Bloom says so in the screen.
 - **A view can't show an app's own static pictures.** The view resource declares an empty CSP and Ri frames it without network, so a picture catalog has to come through a tool (`get_food_pictures`, like the core's `read_photo`) and fonts have to be inlined. A core way to ship static assets with the view (a resource per asset, or `resourceDomains` for the app's own origin when the host can reach it) would save each app that work.
