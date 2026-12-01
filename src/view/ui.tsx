@@ -68,6 +68,7 @@ export function Empty({ icon, title, text, children }: { icon: IconName; title: 
 }
 
 const paths = {
+  home: <path d="M4 11 12 4.5 20 11v8.5a1 1 0 0 1-1 1h-4.5V15h-5v5.5H5a1 1 0 0 1-1-1Z" />,
   plus: <path d="M12 5v14M5 12h14" />,
   check: <path d="M5 12.5 9.5 17 19 7.5" />,
   x: <path d="M6 6l12 12M18 6 6 18" />,

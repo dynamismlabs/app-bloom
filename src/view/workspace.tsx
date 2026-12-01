@@ -19,6 +19,7 @@ import type { FoodProgress } from "../bloom/store";
 import type { BabyName, Child, Entry } from "../schema";
 import { label, message } from "./format";
 import { FoodsSection } from "./foods";
+import { HomeSection } from "./home";
 import { JournalSection } from "./journal";
 import { NamesSection } from "./names";
 import { buttonClass, cx, fieldClass, Icon, Logo, type IconName } from "./ui";
@@ -29,16 +30,16 @@ const UUID = "[0-9a-f-]{36}";
 
 export { readableDate } from "./format";
 
-/** Where a path puts the person. */
-export function placeOf(pathname: string): { section: Section; childId?: string; nameId?: string; entryId?: string } {
+/** Where a path puts the person. `/`, `/home` and any path Bloom doesn't know are home. */
+export function placeOf(pathname: string): { section: Section; home?: boolean; childId?: string; nameId?: string; entryId?: string } {
   let match = new RegExp(`^/names/(${UUID})$`).exec(pathname);
   if (match) return { section: "names", nameId: match[1] };
   match = new RegExp(`^/children/(${UUID})(?:/(foods|logs|milestones))?$`).exec(pathname);
   if (match) return { section: (match[2] as Section | undefined) ?? "logs", childId: match[1] };
   match = new RegExp(`^/entries/(${UUID})$`).exec(pathname);
   if (match) return { section: "logs", entryId: match[1] };
-  const section = /^\/(foods|logs|milestones)\/?$/.exec(pathname)?.[1] as Section | undefined;
-  return { section: section ?? "names" };
+  const section = /^\/(names|foods|logs|milestones)\/?$/.exec(pathname)?.[1] as Section | undefined;
+  return section ? { section } : { section: "names", home: true };
 }
 
 export type Editing =
@@ -61,7 +62,11 @@ export function Workspace() {
   const section: Section = place.entryId && opened.data ? kindSection[opened.data.kind] : place.section;
   const kind = section === "names" ? null : sectionKind[section];
   const journal = useAction<Entry[]>(kind ? listAction[kind] : "list_milestones", { childId, limit: 500 }, { enabled: !!kind && !!childId });
-  const progress = useAction<FoodProgress>("get_food_progress", { childId }, { enabled: section === "foods" && !!childId });
+  const home = !!place.home;
+  const progress = useAction<FoodProgress>("get_food_progress", { childId }, { enabled: (section === "foods" || home) && !!childId });
+  // Home shows where each part stands: the latest log and milestone.
+  const latestLog = useAction<Entry[]>("list_daily_logs", { childId, limit: 1 }, { enabled: home && !!childId });
+  const latestMilestone = useAction<Entry[]>("list_milestones", { childId, limit: 1 }, { enabled: home && !!childId });
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [foodView, setFoodView] = useState<"timeline" | "track">("timeline");
@@ -89,18 +94,18 @@ export function Workspace() {
   });
 
   const sectionPath = (next: Section, id = childId) => next === "names" ? "/names" : id ? `/children/${id}/${next}` : `/${next}`;
-  const here = selected ? (section === "names" ? `/names/${selected}` : `/entries/${selected}`) : sectionPath(section);
+  const here = home ? "/" : selected ? (section === "names" ? `/names/${selected}` : `/entries/${selected}`) : sectionPath(section);
   useEffect(() => client.setSection({
-    title: section === "names" ? sections.names : `${child ? child.name + ": " : ""}${sections[section]}`,
+    title: home ? "Home" : section === "names" ? sections.names : `${child ? child.name + ": " : ""}${sections[section]}`,
     path: here,
     filters: {
       ...(filter !== "all" ? { [section === "names" ? "Status" : section === "foods" ? "Reaction" : "Type"]: label({ ...nameStatuses, ...reactions, ...logTypes }, filter) } : {}),
       ...(query ? { Search: query } : {}),
       ...(section === "foods" && foodView === "track" ? { View: "Track food" } : {}),
     },
-  }), [client.setSection, section, child?.name, here, filter, query, foodView]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [client.setSection, home, section, child?.name, here, filter, query, foodView]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const refresh = async () => { await Promise.all([children.refresh(), names.refresh(), journal.refresh(), progress.refresh(), place.entryId ? opened.refresh() : undefined]); };
+  const refresh = async () => { await Promise.all([children.refresh(), names.refresh(), journal.refresh(), progress.refresh(), latestLog.refresh(), latestMilestone.refresh(), place.entryId ? opened.refresh() : undefined]); };
   const changed = async (text: string) => { setNotice(text); client.didChange(text); await refresh(); };
   const choose = (id: string) => {
     if (selected === id) { setSelected(""); navigate(sectionPath(section), { replace: true }); return; }
@@ -108,7 +113,8 @@ export function Workspace() {
     navigate(section === "names" ? `/names/${id}` : `/entries/${id}`, { replace: true });
   };
   const go = (next: Section) => { setSelected(""); setNotice(""); navigate(sectionPath(next)); };
-  const pickChild = (id: string) => { setRememberedChild(id); setSelected(""); if (section !== "names") navigate(sectionPath(section, id)); };
+  const goHome = () => { setSelected(""); setNotice(""); navigate("/"); };
+  const pickChild = (id: string) => { setRememberedChild(id); setSelected(""); if (section !== "names" && !home) navigate(sectionPath(section, id)); };
 
   const entries = (journal.data ?? []).filter((entry) => (filter === "all" || entry.reaction === filter || entry.logType === filter)
     && `${entry.title} ${entry.notes} ${entry.amount} ${label(logTypes, entry.logType)}`.toLowerCase().includes(query.toLowerCase()));
@@ -127,18 +133,21 @@ export function Workspace() {
 
   return <div className="flex min-h-dvh flex-col bg-background text-foreground md:flex-row">
     <aside className="flex shrink-0 flex-col gap-5 border-b border-sidebar-border bg-sidebar p-3 text-sidebar-foreground md:sticky md:top-0 md:h-dvh md:w-60 md:gap-6 md:border-b-0 md:border-r md:p-4">
-      <Link to="/names" className="flex items-center px-2 pt-1 text-foreground" aria-label="Bloom"><Logo className="h-6 w-auto" /></Link>
-      <nav aria-label="Bloom" className="grid grid-cols-4 gap-1 md:grid-cols-1">
-        {(Object.keys(sections) as Section[]).map((key) => <button key={key} type="button" aria-current={section === key ? "page" : undefined} onClick={() => go(key)}
-          className={cx("flex flex-col items-center gap-1 rounded-md px-1 py-2 text-xs font-medium transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:flex-row md:gap-2.5 md:px-2 md:text-sm",
-            section === key && "bg-sidebar-accent text-sidebar-accent-foreground")}>
-          <Icon name={sectionIcons[key]} className="h-4 w-4" />{sections[key]}
-        </button>)}
+      <Link to="/" className="flex items-center px-2 pt-1 text-foreground" aria-label="Bloom"><Logo className="h-6 w-auto" /></Link>
+      <nav aria-label="Bloom" className="grid grid-cols-5 gap-1 md:grid-cols-1">
+        {([["home", "home", "Home"], ...(Object.keys(sections) as Section[]).map((key) => [key, sectionIcons[key], sections[key]])] as [Section | "home", IconName, string][]).map(([key, icon, text]) => {
+          const current = key === "home" ? home : !home && section === key;
+          return <button key={key} type="button" aria-current={current ? "page" : undefined} onClick={() => key === "home" ? goHome() : go(key)}
+            className={cx("flex flex-col items-center gap-1 rounded-md px-1 py-2 text-xs font-medium transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:flex-row md:gap-2.5 md:px-2 md:text-sm",
+              current && "bg-sidebar-accent text-sidebar-accent-foreground")}>
+            <Icon name={icon} className="h-4 w-4" />{text}
+          </button>;
+        })}
       </nav>
       <div className="flex flex-wrap items-center gap-1 md:block md:space-y-1">
         <p className="hidden px-2 pb-1 text-xs font-medium text-muted-foreground md:block">Your family</p>
         {profiles.map((item) => <button key={item.id} type="button" onClick={() => pickChild(item.id)} aria-pressed={item.id === childId}
-          className={cx("flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-sidebar-accent md:w-full", item.id === childId && section !== "names" && "font-medium text-sidebar-accent-foreground")}>
+          className={cx("flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-sidebar-accent md:w-full", item.id === childId && (section !== "names" || home) && "font-medium text-sidebar-accent-foreground")}>
           <Icon name="baby" className="h-4 w-4 text-muted-foreground" /><span className="truncate">{item.name}</span>
         </button>)}
         {child && <button type="button" className="hidden w-full rounded-md px-2 py-1.5 text-left text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground md:block" onClick={() => setEditing({ type: "child", record: child })}>Edit {child.name}’s profile</button>}
@@ -150,7 +159,7 @@ export function Workspace() {
     </aside>
     <main className="min-w-0 flex-1">
       <header className="flex h-14 items-center justify-between gap-3 border-b px-4 md:px-6">
-        <span className="truncate text-sm font-medium">{sections[section]}</span>
+        <span className="truncate text-sm font-medium">{home ? "Home" : sections[section]}</span>
         <span className="flex items-center gap-1">
           {client.embedded && <OpenInBrowser className={buttonClass.ghost} />}
           <Link className={buttonClass.ghost} to="/settings">Settings</Link>
@@ -160,7 +169,10 @@ export function Workspace() {
         <PendingSaves />
         {notice && <p className="mb-4 rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-sm" role="status">{notice}</p>}
         {errors.map((text, index) => <p className="error mb-4" role="alert" key={index}>{text} <button type="button" className="text-button" onClick={() => void refresh()}>Try again</button></p>)}
-        {section === "names"
+        {home
+          ? <HomeSection child={child} hasChildren={profiles.length > 0} picker={profiles.length > 1 ? picker : null} names={names.data} progress={progress.data}
+            latestLog={latestLog.data?.[0]} latestMilestone={latestMilestone.data?.[0]} onOpen={go} onAddChild={() => setEditing({ type: "child" })} />
+          : section === "names"
           ? <NamesSection names={names.data ?? []} loading={names.loading} query={query} setQuery={setQuery} filter={filter} setFilter={setFilter} ideas={ideas} setIdeas={setIdeas}
             selected={selected} onChoose={choose} onEdit={(record, draft) => setEditing({ type: "name", record, draft })} onChanged={changed} />
           : section === "foods"
@@ -172,7 +184,7 @@ export function Workspace() {
         <footer className="mt-10 flex flex-col gap-3 border-t pt-5 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span className="flex items-center gap-2"><Logo className="h-3.5 w-auto text-foreground" /><span>Small moments, all in one place.</span></span>
           <span className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            {section === "names" && <AskInChat question="Help me find more baby names that fit my shortlist in Bloom.">Ask for name ideas in the chat</AskInChat>}
+            {section === "names" && !home && <AskInChat question="Help me find more baby names that fit my shortlist in Bloom.">Ask for name ideas in the chat</AskInChat>}
             {section === "foods" && child && <AskInChat question={`Which first foods could ${child.name} try next, from what's in Bloom?`}>Ask what to try next</AskInChat>}
             {section === "logs" && child && <AskInChat question={`Recap ${child.name}'s day in Bloom.`}>Ask for a recap</AskInChat>}
             {kind && entries.length > 0 && client.can.download && <button type="button" className="text-button" onClick={async () => {

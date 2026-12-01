@@ -123,6 +123,8 @@ This repository is public. What was checked before anything was copied:
 
 ## Evidence
 
+December 1, 2026 (v0.1.4): Bloom opens on a home page instead of the name shortlist, at Trey's ask ("hard to find the nav bar"). It shows every part of Bloom as a card, with what it's for and where it stands (the shortlist and its favorites, foods tried toward the goal, the latest log and milestone), and a click opens that part. Home leads the sidebar. A family with no child yet gets Add a child first. `/`, `/home` and any path Bloom doesn't know open home, and every other path is unchanged. `pnpm typecheck`, `pnpm test` (28) and `pnpm test:host` (3) pass. The web test now checks home at the first run and after everything, and that it fits 390 px. Checked by eye on a fictional preview, at desktop, phone and dark.
+
 Checked on November 19, 2026, on this Mac, with Node 24.2.0 and pnpm 10.30.1.
 
 - `pnpm typecheck` and `pnpm build` pass.

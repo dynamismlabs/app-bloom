@@ -78,6 +78,16 @@ test("the web page: every part of Bloom, its pictures, popular names, name ideas
   await save(page);
   await expect(page.getByText("Added Pip.")).toBeVisible();
 
+  // Bloom opens on its home: every part, what it's for and where it stands, each a click away.
+  const home = page.getByRole("list", { name: "Everything in Bloom" });
+  for (const part of ["Baby names", "First foods", "Daily logs", "Milestones"]) await expect(home.getByRole("button", { name: new RegExp(`^${part}`) })).toBeVisible();
+  await expect(home).toContainText("No names yet");
+  await expect(home).toContainText("0 of 100 foods tried");
+  await expect(home).toContainText("Nothing logged yet");
+  await expect(page.getByRole("button", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
+  await home.getByRole("button", { name: /^Baby names/ }).click();
+  await expect(page).toHaveURL(/\/names$/);
+
   await page.getByRole("button", { name: "Add a name" }).first().click();
   await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill("Rowan");
   await page.getByRole("dialog").getByLabel("Origin").fill("A tree");
@@ -174,6 +184,13 @@ test("the web page: every part of Bloom, its pictures, popular names, name ideas
     await page.getByRole("button", { name: section }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${section} fits 390 px`).toBe(true);
   }
+  // Home, after everything: where each part stands, and it fits a phone too.
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await expect(home).toContainText("3 names on the shortlist, 2 favorites");
+  await expect(home).toContainText("3 of 100 foods tried");
+  await expect(home).toContainText("Last: Morning nap · Today");
+  await expect(home).toContainText("Latest: First steps · Today");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Home fits 390 px").toBe(true);
   expect(errors).toEqual([]);
 });
 
