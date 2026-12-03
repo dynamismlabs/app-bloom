@@ -33,7 +33,8 @@ export function HomeSection({ child, hasChildren, picker, names, progress, lates
     milestones: !child ? null : latestMilestone ? `Latest: ${latestMilestone.title} · ${dayLabel(latestMilestone.date)}` : "No milestones yet",
   };
   return <>
-    <Hero badge="Home" icon="home" tone="yellow" title="Welcome to" accent="Bloom"
+    {/* No badge: the menu and the top bar already say Home. */}
+    <Hero icon="home" tone="yellow" title="Welcome to" accent="Bloom"
       subtitle="Baby names, first foods, daily rhythms and milestones. Choose where to start.">
       {hasChildren && picker && <div className="w-full max-w-xs">{picker}</div>}
     </Hero>

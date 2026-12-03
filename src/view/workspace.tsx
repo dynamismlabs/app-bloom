@@ -27,6 +27,11 @@ import { buttonClass, cx, fieldClass, Icon, Logo, type IconName } from "./ui";
 const sectionIcons: Record<Section, IconName> = { names: "heart", foods: "apple", logs: "clock", milestones: "flag" };
 const singular: Record<Kind, string> = { food: "a food", log: "a daily log", milestone: "a milestone" };
 const UUID = "[0-9a-f-]{36}";
+// The child picked last, kept in this browser so a reload or the next visit opens on them. Only a
+// convenience: when storage is blocked (a private window, some embeds) Bloom starts on its default.
+const CHILD_KEY = "bloom-child";
+function savedChild(): string { try { return localStorage.getItem(CHILD_KEY) ?? ""; } catch { return ""; } }
+function saveChild(id: string) { try { localStorage.setItem(CHILD_KEY, id); } catch { /* storage blocked */ } }
 
 export { readableDate } from "./format";
 
@@ -57,7 +62,9 @@ export function Workspace() {
   const opened = useAction<Entry>("get_journal_entry", { id: place.entryId ?? "" }, { enabled: !!place.entryId });
   const [rememberedChild, setRememberedChild] = useState("");
   const profiles = children.data ?? [];
-  const childId = [place.childId, opened.data?.childId, rememberedChild].find((id) => id && profiles.some((child) => child.id === id)) ?? profiles[0]?.id ?? "";
+  // With no choice yet, a child who's born, since a baby on the way has no foods or logs.
+  const childId = [place.childId, opened.data?.childId, rememberedChild].find((id) => id && profiles.some((child) => child.id === id))
+    ?? (profiles.find((item) => item.birthDate) ?? profiles[0])?.id ?? "";
   const child = profiles.find((item) => item.id === childId);
   const section: Section = place.entryId && opened.data ? kindSection[opened.data.kind] : place.section;
   const kind = section === "names" ? null : sectionKind[section];
@@ -75,8 +82,9 @@ export function Workspace() {
   const [notice, setNotice] = useState("");
   const [ideas, setIdeas] = useState(false);
 
-  useEffect(() => { if (place.childId) setRememberedChild(place.childId); }, [place.childId]);
-  useEffect(() => { if (opened.data) setRememberedChild(opened.data.childId); }, [opened.data]);
+  useEffect(() => { const saved = savedChild(); if (saved) setRememberedChild(saved); }, []);
+  useEffect(() => { if (place.childId) { setRememberedChild(place.childId); saveChild(place.childId); } }, [place.childId]);
+  useEffect(() => { if (opened.data) { setRememberedChild(opened.data.childId); saveChild(opened.data.childId); } }, [opened.data]);
   // A path to a record selects it; leaving a section clears the selection.
   useEffect(() => { setSelected(place.nameId ?? place.entryId ?? ""); }, [place.nameId, place.entryId]);
   useEffect(() => { setQuery(""); setFilter("all"); setFoodView("timeline"); setIdeas(false); }, [section]);
@@ -114,7 +122,7 @@ export function Workspace() {
   };
   const go = (next: Section) => { setSelected(""); setNotice(""); navigate(sectionPath(next)); };
   const goHome = () => { setSelected(""); setNotice(""); navigate("/"); };
-  const pickChild = (id: string) => { setRememberedChild(id); setSelected(""); if (section !== "names" && !home) navigate(sectionPath(section, id)); };
+  const pickChild = (id: string) => { setRememberedChild(id); saveChild(id); setSelected(""); if (section !== "names" && !home) navigate(sectionPath(section, id)); };
 
   const entries = (journal.data ?? []).filter((entry) => (filter === "all" || entry.reaction === filter || entry.logType === filter)
     && `${entry.title} ${entry.notes} ${entry.amount} ${label(logTypes, entry.logType)}`.toLowerCase().includes(query.toLowerCase()));

@@ -67,12 +67,13 @@ export const views: View[] = [
   }),
   defineView({
     name: "show_food_progress", title: "Show first-food progress",
-    description: "Show a child's first-food progress as a card: distinct foods tried against their goal, reactions, and the foods most recently tried. Without a childId it shows the newest child's. To read the numbers yourself, use get_food_progress.",
+    description: "Show a child's first-food progress as a card: distinct foods tried against their goal, reactions, and the foods most recently tried. Without a childId it shows the newest child who's born, since a baby on the way has no foods yet. To read the numbers yourself, use get_food_progress.",
     input: z.object({ childId: z.string().uuid().optional() }),
     output: z.object({ title: z.string(), child: childSchema, progress: progressSchema }),
     invoking: "Counting first foods", invoked: "First-food progress",
     handler: async (ctx, input) => {
-      const child = input.childId ? await store.getChild(ctx, input.childId) : (await store.listChildren(ctx))[0];
+      const family = input.childId ? [] : await store.listChildren(ctx);
+      const child = input.childId ? await store.getChild(ctx, input.childId) : family.find((item) => item.birthDate) ?? family[0];
       if (!child) throw new Error("Add a child in Bloom first.");
       const progress = await store.foodProgress(ctx, child.id);
       return {

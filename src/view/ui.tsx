@@ -46,12 +46,12 @@ export function Progress({ value, max, label }: { value: number; max: number; la
 
 /** A section's heading, as the hosted Bloom's pages open: a badge, a Poppins title with its last words in yellow, a line under it. */
 export function Hero({ badge, icon, tone, title, accent, subtitle, children }: {
-  badge: string; icon: IconName; tone: "green" | "yellow"; title: string; accent: string; subtitle: string; children?: React.ReactNode;
+  badge?: string; icon: IconName; tone: "green" | "yellow"; title: string; accent: string; subtitle: string; children?: React.ReactNode;
 }) {
   return <div className="flex flex-col items-center gap-4 pb-8 pt-2 text-center">
-    <span className={cx("inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold", tone === "green" ? "bg-badge-green text-badge-green-foreground" : "bg-badge-yellow text-badge-yellow-foreground")}>
+    {badge && <span className={cx("inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-semibold", tone === "green" ? "bg-badge-green text-badge-green-foreground" : "bg-badge-yellow text-badge-yellow-foreground")}>
       <Icon name={icon} className="h-4 w-4" />{badge}
-    </span>
+    </span>}
     <h1 className="font-title text-4xl font-bold leading-tight tracking-tight sm:text-5xl">{title} <span className="text-primary">{accent}</span></h1>
     <p className="max-w-xl text-base text-muted-foreground">{subtitle}</p>
     {children}

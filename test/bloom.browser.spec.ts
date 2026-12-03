@@ -191,6 +191,26 @@ test("the web page: every part of Bloom, its pictures, popular names, name ideas
   await expect(home).toContainText("Last: Morning nap · Today");
   await expect(home).toContainText("Latest: First steps · Today");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Home fits 390 px").toBe(true);
+  // Home's title has no Home badge above it: the menu and the top bar already say it.
+  await expect(page.getByText("Home", { exact: true })).toHaveCount(2);
+
+  // A reload opens on the child picked last, and with no pick yet on one who's born, not a baby on the way.
+  await page.getByRole("button", { name: "Add a child" }).first().click();
+  await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill("Sprout");
+  await page.getByRole("dialog").getByLabel("Due date").fill("2027-01-20");
+  await save(page);
+  await expect(page.getByText("Added Sprout.")).toBeVisible();
+  const picked = page.locator("#child-select option:checked");
+  await page.locator("#child-select").selectOption({ label: "Sprout" });
+  await page.reload();
+  await expect(picked).toHaveText("Sprout");
+  await page.locator("#child-select").selectOption({ label: "Pip" });
+  await page.reload();
+  await expect(picked).toHaveText("Pip");
+  await page.evaluate(() => localStorage.removeItem("bloom-child"));
+  await page.reload();
+  await expect(picked).toHaveText("Pip");
+  await expect(home).toContainText("3 of 100 foods tried");
   expect(errors).toEqual([]);
 });
 

@@ -125,6 +125,8 @@ This repository is public. What was checked before anything was copied:
 
 December 1, 2026 (v0.1.4): Bloom opens on a home page instead of the name shortlist, at Trey's ask ("hard to find the nav bar"). It shows every part of Bloom as a card, with what it's for and where it stands (the shortlist and its favorites, foods tried toward the goal, the latest log and milestone), and a click opens that part. Home leads the sidebar. A family with no child yet gets Add a child first. `/`, `/home` and any path Bloom doesn't know open home, and every other path is unchanged. `pnpm typecheck`, `pnpm test` (28) and `pnpm test:host` (3) pass. The web test now checks home at the first run and after everything, and that it fits 390 px. Checked by eye on a fictional preview, at desktop, phone and dark.
 
+December 3, 2026 (v0.1.5): Home drops the Home badge above its title, since the menu and the top bar already say it (three on a phone). Bloom remembers the child picked last in this browser, so a reload or the next visit opens on them, and with no pick yet it opens on the newest child who's born rather than a baby on the way, who has no foods or logs. `show_food_progress` without a childId picks the same way. `pnpm typecheck`, `pnpm test` (28) and `pnpm test:host` (3) pass. The web test checks the badge, the remembered child across reloads and the default, and fails without each change. Checked by eye on a fictional preview at phone width.
+
 Checked on November 19, 2026, on this Mac, with Node 24.2.0 and pnpm 10.30.1.
 
 - `pnpm typecheck` and `pnpm build` pass.
