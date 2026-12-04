@@ -1,6 +1,6 @@
 # Bloom
 
-Bloom is one family's baby journal: a baby name shortlist, and for each child their first foods (against a goal of distinct foods), daily logs and milestones. It runs on App Builder (core 0.2.4 from kit `d2b87bf`, starter 0.2.0, vendored in `vendor/`, upgraded with the kit's `upgrade --core`) as its own MCP server with its own data. It was ported from the November 2026 draft (`personal-app` in the hosted Bloom repository), which was built for Ri's old import-package installer. `docs/parity.md` lists what works as it did in the draft and in the hosted app, what works differently and what wasn't ported. Read it before changing how Bloom connects, runs or is shown.
+Bloom is one family's baby journal: a baby name shortlist, and for each child their first foods (against a goal of distinct foods), daily logs and milestones. It runs on App Builder (core 0.2.13 from kit `ba80008`, starter 0.2.0, vendored in `vendor/`, normally upgraded with the kit's `upgrade --core`) as its own MCP server with its own data. It was ported from the November 2026 draft (`personal-app` in the hosted Bloom repository), which was built for Ri's old import-package installer. `docs/parity.md` lists what works as it did in the draft and in the hosted app, what works differently and what wasn't ported. Read it before changing how Bloom connects, runs or is shown.
 
 ## Commands
 
@@ -29,7 +29,7 @@ Bloom is one family's baby journal: a baby name shortlist, and for each child th
 - `src/bloom/popular-names.ts`, `popular-names.json`: the SSA's 1,000 most given girls' and boys' names of 2024 (public domain), for Popular names and each name's rank.
 - `scripts/import-original-content.mjs`: how both JSON files were made, from the hosted Bloom's pictures and the SSA's `yob2024.txt`. Run it only to change the picture size or take a newer year.
 - `src/view/workspace.tsx`: the shell (sidebar, header, routing by path) and the editor. `home.tsx` is where Bloom opens (`/`, `/home` and any path it doesn't know): every part of Bloom as a card, with what it's for and where it stands. `names.tsx`, `foods.tsx` (the Solid Food Tracker: timeline and Track food) and `journal.tsx` (daily logs, milestones, the entry card) are the sections. `food-picture.tsx` loads pictures in batches as they near the screen. `ui.tsx`: shared pieces, icons and the logo. `format.ts`: labels and dates. `src/view/cards.tsx`: the cards. `src/screens.tsx` routes them.
-- `src/styles.css`: the hosted Bloom's look (shadcn/ui stone with a yellow primary, Poppins over Inter) as tokens for light and dark. `src/fonts/`: Inter and Poppins with their OFL licenses, inlined into the CSS by `vite.config.ts`.
+- `src/styles.css`: the hosted Bloom's look (shadcn/ui stone with a yellow primary, Poppins over Inter) as tokens for light and dark. It imports the kit's `screens.css` first, in Tailwind's base layer, for the kit's screens. `src/fonts/`: Inter and Poppins with their OFL licenses, inlined into the CSS by `vite.config.ts`.
 - `fixtures/connectors.json`: the fictional hub `APP_CONNECTORS=fixtures` serves (and `change` checks with): `ri__ai_text` answering with name ideas.
 - `test/*.test.ts`: records and rules (`journal`), what each connection sees (`access`), the MCP surface, pictures, popular names and prompts (`mcp`), name ideas through the hub (`suggest`). `test/host/*` are copies of the kit's test host and OAuth helper, which the core package doesn't ship. Bloom's copy of the host takes a `theme` option, to check the view dark as Ri shows it.
 
@@ -46,6 +46,8 @@ Since core 0.2.3, a host that installed Bloom (Ri on the Ri Home's computer) can
 ## The look
 
 Bloom looks like the hosted Bloom (`~/dynamism/bloom`, its `globals.css` and food tracker): its logo, white or near-black stone, a yellow primary, Poppins headings over Inter, cards with 0.75rem corners, a centered page title with a badge and yellow last words. Use the tokens in `src/styles.css` (`bg-primary`, `text-muted-foreground`, `bg-liked-soft` and the rest), never fixed colors in the screens, so light and dark both work. Inside a host the theme is the host's (`data-theme`: Ri is dark and sends no style variables), in the browser the system's. Never set `color-scheme`. A view can't load files, so pictures come through `get_food_pictures` and fonts are inlined.
+
+The kit's own screens (Settings, the consent screen, sign-in, saves waiting to upload) keep the kit's look from `@app-builder/core/screens.css` (core 0.2.6 and later). Import it with `layer(base)`, never plainly: unlayered, its `button` and `input` rules beat every Tailwind class. Bloom's rules for class names the kit also uses (forms, `.choice`, `.text-button`, `.error`, `.loading`, Poppins headings) stop at the kit's screens, and Bloom's editor (in the kit's Modal) and its cards keep Bloom's look. screens.css turns dark only with a host's `data-theme`, so `src/styles.css` repeats the kit's dark palette for a browser on a dark system: take it again from a newer core's screens.css when it changes.
 
 ## The hub
 

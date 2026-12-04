@@ -1,4 +1,8 @@
 @import "tailwindcss";
+/* The kit's screens (sign-in, consent, Settings, notices) and their palette (--app-*) come from
+   screens.css, in the kit's black and white. It goes in Tailwind's base layer: unlayered, its
+   element rules (button, input) would beat every utility class on Bloom's own screens. */
+@import "@app-builder/core/screens.css" layer(base);
 @source "../node_modules/@app-builder/core/dist/react.js";
 
 /*
@@ -7,6 +11,10 @@
  * (data-theme) inside an assistant, the system's in the browser. Ri sends a theme and no style
  * variables, so Bloom's own palette is what shows there. Cards (data-view="card") sit on the
  * host's background and use its variables when it sends them.
+ *
+ * This file styles Bloom's own screens: the workspace, its editor (in the kit's Modal) and the
+ * cards. Its rules for class names the kit's screens also use (forms, .choice, .text-button,
+ * .error, .loading) stop at the kit's screens, so those keep screens.css.
  *
  * The fonts are inlined (vite.config.ts) because a view in an assistant can't load files. Both are
  * under the SIL Open Font License (src/fonts/OFL-*.txt).
@@ -71,6 +79,8 @@
   --picture: #f5f5f4;
   --liked: #22c55e; --liked-soft: rgb(240 253 244 / 0.6); --passed: #ef4444; --passed-soft: rgb(254 242 242 / 0.6);
   --winner: #eab308; --winner-soft: rgb(254 252 232 / 0.6); --winner-foreground: #a16207;
+  /* The page around the kit's screens is Bloom's. */
+  --app-bg: var(--background);
 }
 /* Dark: inside a host that says so, or a browser on a dark system. */
 html[data-theme="dark"] {
@@ -93,6 +103,13 @@ html[data-theme="dark"] {
     --badge-green: #052e16; --badge-green-foreground: #4ade80; --badge-yellow: #422006; --badge-yellow-foreground: #facc15;
     --picture: #292524;
     --liked-soft: rgb(5 46 22 / 0.35); --passed-soft: rgb(69 10 10 / 0.35); --winner-soft: rgb(66 32 6 / 0.35); --winner-foreground: #fde047;
+    /* screens.css goes dark only with a host's data-theme. Bloom's page follows the system, so the
+       kit's screens do too: its dark palette (core 0.2.13), unchanged. */
+    --app-surface: hsl(0 0% 8%); --app-soft: hsl(0 0% 14%); --app-soft-hover: hsl(0 0% 18%);
+    --app-fg: hsl(0 0% 96%); --app-muted: hsl(0 0% 64%); --app-line: hsl(0 0% 16%); --app-line-strong: hsl(0 0% 22%);
+    --app-button: hsl(0 0% 98%); --app-on-button: hsl(0 0% 7%); --app-danger: hsl(0 62% 55%); --app-notice: hsl(0 0% 13%);
+    --app-backdrop: hsl(0 0% 0% / 0.6); --app-shadow: 0 1px 2px hsl(0 0% 0% / 0.3), 0 12px 40px hsl(0 0% 0% / 0.5);
+    --app-button-shadow: none; --app-card-shadow: none;
   }
 }
 /* A card in a chat: the host's colors when it sends them, Bloom's otherwise. No color-scheme: Chromium
@@ -116,7 +133,8 @@ html[data-view="card"][data-theme="dark"] {
   html, body { background: var(--background); color: var(--foreground); }
   html[data-view="card"], html[data-view="card"] body { background: transparent; }
   body { margin: 0; font-family: var(--font-sans); -webkit-font-smoothing: antialiased; font-synthesis: none; }
-  h1, h2 { font-family: var(--font-title); }
+  /* Poppins headings on Bloom's screens. The kit's screens keep their own (a serif title, sans parts). */
+  :is(h1, h2):not(:is(.settings-page, .auth-screen, .pending-saves, .connection-error) *) { font-family: var(--font-title); }
   button { cursor: pointer; }
   button:disabled { cursor: default; }
   ::selection { background-color: #facc15; color: black; }
@@ -126,82 +144,47 @@ html[data-view="card"][data-theme="dark"] {
 @layer components {
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-  /* Forms, as shadcn's Label, Input, Select and Textarea. The kit's screens (sign-in, Settings, the consent
-     screen) use the same plain labels. */
-  form { display: grid; gap: 1rem; }
-  form label { display: grid; gap: 0.5rem; font-size: 0.875rem; font-weight: 500; line-height: 1.25; }
-  form input:not([type="checkbox"]):not([type="radio"]), form select, form textarea {
-    width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: calc(0.75rem - 2px); background: transparent;
+  /* Forms, as shadcn's Label, Input, Select and Textarea, on Bloom's screens and in its editor. The kit's
+     screens (sign-in, Settings, the consent screen) and its notice of saves waiting to upload keep
+     screens.css: each rule below for a class the kit uses too stops at them. The margins, heights and
+     weights screens.css gives labels, fields and text buttons in a dialog are undone here. */
+  form:not(:is(.settings-page, .auth-screen, .pending-saves, .connection-error) *) { display: grid; gap: 1rem; }
+  form:not(:is(.settings-page, .auth-screen, .pending-saves, .connection-error) *) label { display: grid; gap: 0.5rem; margin: 0; color: inherit; font-size: 0.875rem; font-weight: 500; line-height: 1.25; }
+  form:not(:is(.settings-page, .auth-screen, .pending-saves, .connection-error) *) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    width: 100%; min-width: 0; min-height: 0; border: 1px solid var(--border); border-radius: calc(0.75rem - 2px); background: transparent;
     color: var(--foreground); padding: 0.5rem 0.75rem; font: inherit; font-size: 0.875rem; font-weight: 400; line-height: 1.25rem;
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); outline: none;
   }
-  form input:focus-visible, form select:focus-visible, form textarea:focus-visible { box-shadow: 0 0 0 1px var(--ring); }
-  form input::placeholder, form textarea::placeholder { color: var(--muted-foreground); }
+  form:not(:is(.settings-page, .auth-screen, .pending-saves, .connection-error) *) :is(input, select, textarea):focus-visible { box-shadow: 0 0 0 1px var(--ring); }
+  form:not(:is(.settings-page, .auth-screen, .pending-saves, .connection-error) *) :is(input, textarea)::placeholder { color: var(--muted-foreground); }
   select option { background: var(--background); color: var(--foreground); }
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
   .form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem; padding-top: 0.5rem; flex-wrap: wrap; }
   .hint { font-size: 0.8125rem; line-height: 1.5; color: var(--muted-foreground); font-weight: 400; }
-  label.choice { display: flex; flex-direction: row; align-items: center; gap: 0.625rem; font-size: 0.875rem; font-weight: 400; cursor: pointer; }
-  label.choice input { width: auto; margin: 0; accent-color: #eab308; }
-  label.choice small { color: var(--muted-foreground); }
+  label.choice:not(:is(.settings-page, .auth-screen, .pending-saves, .connection-error) *) { display: flex; flex-direction: row; align-items: center; gap: 0.625rem; margin: 0; font-size: 0.875rem; font-weight: 400; cursor: pointer; }
+  label.choice:not(:is(.settings-page, .auth-screen, .pending-saves, .connection-error) *) input { width: auto; margin: 0; accent-color: #eab308; }
+  label.choice:not(:is(.settings-page, .auth-screen, .pending-saves, .connection-error) *) small { color: var(--muted-foreground); }
 
-  /* Buttons the kit's screens and dialogs use. */
-  .primary { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; height: 2.25rem; padding: 0 1rem; border: 0; border-radius: calc(0.75rem - 2px); background: var(--primary); color: var(--primary-foreground); font-size: 0.875rem; font-weight: 500; white-space: nowrap; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
-  .primary:hover { background: color-mix(in oklab, var(--primary) 90%, transparent); }
-  .secondary { display: inline-flex; align-items: center; justify-content: center; height: 2.25rem; padding: 0 1rem; border: 1px solid var(--border); border-radius: calc(0.75rem - 2px); background: var(--background); color: var(--foreground); font-size: 0.875rem; font-weight: 500; }
-  .secondary:hover { background: var(--muted); }
-  .text-button { border: 0; background: none; padding: 0.375rem 0; font-size: 0.875rem; color: var(--foreground); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 4px; }
-  .text-button:hover { text-decoration-color: currentColor; }
+  /* Bloom's own buttons are Tailwind classes (buttonClass in src/view/ui.tsx). These are its text links. */
+  .text-button:not(:is(.settings-page, .auth-screen, .pending-saves, .connection-error) *) { border: 0; background: none; padding: 0.375rem 0; font-size: 0.875rem; font-weight: inherit; color: var(--foreground); text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 4px; }
+  .text-button:not(:is(.settings-page, .auth-screen, .pending-saves, .connection-error) *):hover { text-decoration-color: currentColor; }
   .danger { margin-right: auto; border: 0; background: none; padding: 0.375rem 0; font-size: 0.875rem; color: #dc2626; }
   .confirm-delete { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin-right: auto; font-size: 0.875rem; }
 
-  /* Dialogs (the kit's Modal: shadcn's Dialog with the class "dialog"). */
-  .dialog { max-height: 90dvh; overflow: auto; border-radius: 0.75rem; background: var(--background); color: var(--foreground); }
-  .dialog > h2 { font-family: var(--font-title); font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; }
+  /* Bloom's editor, in the kit's Modal (shadcn's Dialog with the class "dialog"). It's Bloom's own screen, so it keeps Bloom's look. */
+  .dialog { max-height: 90dvh; overflow: auto; border-color: var(--border); border-radius: 0.75rem; background: var(--background); color: var(--foreground); }
+  .dialog > h2 { margin: 0; font-family: var(--font-title); font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; }
 
   .notice { font-size: 0.875rem; color: var(--muted-foreground); }
-  .error { font-size: 0.875rem; line-height: 1.5; color: #b91c1c; background: color-mix(in oklab, #ef4444 10%, transparent); border-radius: calc(0.75rem - 2px); padding: 0.625rem 0.75rem; }
-  html[data-theme="dark"] .error { color: #fca5a5; }
-  .loading { font-size: 0.875rem; padding: 2rem; color: var(--muted-foreground); text-align: center; }
+  .error:not(:is(.settings-page, .auth-screen, .pending-saves, .connection-error) *) { font-size: 0.875rem; line-height: 1.5; color: #b91c1c; background: color-mix(in oklab, #ef4444 10%, transparent); border-radius: calc(0.75rem - 2px); padding: 0.625rem 0.75rem; }
+  html[data-theme="dark"] .error:not(:is(.settings-page, .auth-screen, .pending-saves, .connection-error) *) { color: #fca5a5; }
+  /* The kit's "Opening Bloom…" screen is a main.loading of its own. */
+  .loading:not(main) { font-size: 0.875rem; padding: 2rem; color: var(--muted-foreground); text-align: center; }
 
-  /* The kit's own screens: sign-in, Settings, the consent screen, jobs and saves waiting to upload. */
-  .auth-screen { min-height: 100dvh; display: grid; place-items: center; padding: 2rem; }
-  .auth-screen > form, .auth-screen > section { width: min(380px, 100%); }
-  .auth-screen h1 { font-size: 1.875rem; font-weight: 700; margin: 1.5rem 0 0.5rem; }
-  .auth-screen p { color: var(--muted-foreground); font-size: 0.875rem; margin-bottom: 1.5rem; }
-  .auth-screen .text-button { width: 100%; }
-  .wordmark { font-family: var(--font-title); font-weight: 700; color: var(--foreground); }
-  .settings-page { max-width: 42rem; margin: 0 auto; padding: 2.5rem 1.5rem; }
-  .settings-page > a, .settings-back { color: var(--muted-foreground); font-size: 0.875rem; }
-  .settings-page h1 { font-size: 1.875rem; font-weight: 700; margin: 2rem 0 0.5rem; }
-  .settings-page h2 { font-size: 1.125rem; font-weight: 600; margin: 0 0 0.5rem; }
-  .settings-page section { border-top: 1px solid var(--border); padding: 1.75rem 0; }
-  .settings-page p { font-size: 0.875rem; line-height: 1.6; color: var(--muted-foreground); }
-  .settings-page code { display: block; font-size: 0.75rem; padding: 0.875rem; background: var(--muted); border-radius: calc(0.75rem - 2px); margin: 1.25rem 0; overflow: auto; }
-  .connection-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-size: 0.875rem; border-bottom: 1px solid var(--border); padding: 0.25rem 0; }
-  .connection-error { color: #b91c1c; font-size: 0.875rem; }
-  .consent fieldset { border: 0; padding: 0; margin: 0 0 1.375rem; min-width: 0; }
-  .consent legend { font-size: 0.875rem; font-weight: 600; margin-bottom: 0.75rem; }
-  .consent fieldset p { margin: 0.25rem 0 0; }
-  .consent-sources { margin: 0.125rem 0 0.375rem 1.5rem; }
-  .job-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 0; border-top: 1px solid var(--border); }
-  .job-row span { display: block; color: var(--muted-foreground); font-size: 0.8125rem; margin-top: 0.125rem; }
-  .job-row p { margin: 0.375rem 0 0; font-size: 0.875rem; }
-  .pending-saves { background: var(--muted); border: 1px solid var(--border); padding: 1rem 1.25rem; border-radius: 0.75rem; margin-bottom: 1.5rem; }
-  .pending-saves h2 { font-family: var(--font-sans); font-size: 0.875rem; font-weight: 600; margin: 0 0 0.75rem; }
-  .pending-saves strong { font-size: 0.875rem; }
-  .pending-saves p { font-size: 0.8125rem; color: var(--muted-foreground); margin: 0.25rem 0 0; }
-  .pending-saves .text-button { padding-right: 1rem; }
-  .moved-notice { background: var(--badge-yellow); border-bottom: 1px solid var(--border); color: var(--foreground); font-size: 0.875rem; line-height: 1.5; margin: 0; padding: 0.625rem 1.25rem; }
-  .moved-notice a { color: inherit; font-weight: 600; }
-  .external-link-address { display: block; color: var(--muted-foreground); font-size: 0.75rem; overflow-wrap: anywhere; user-select: all; }
-  .ask-in-chat summary { cursor: pointer; }
-  .ask-in-chat p, .ask-in-chat [role="status"] { margin: 0.375rem 0 0; color: var(--muted-foreground); font-size: 0.8125rem; }
-
-  /* Cards in a chat (the kit's ViewCard), on the host's background. */
+  /* Cards in a chat (the kit's ViewCard), on the host's background, in Bloom's look. */
   .view-card { padding: 0.875rem 1rem 0.75rem; display: flex; flex-direction: column; gap: 0.625rem; color: var(--foreground); font-family: var(--font-sans); }
   .view-card-head { display: flex; align-items: baseline; gap: 0.5rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); }
-  .view-card-head h1 { font-family: var(--font-title); font-size: 0.9375rem; font-weight: 600; margin: 0; }
+  .view-card-head h1 { font-family: var(--font-title); font-size: 0.9375rem; font-weight: 600; letter-spacing: normal; text-transform: none; color: inherit; margin: 0; }
   .view-card-count { font-size: 0.75rem; color: var(--muted-foreground); }
   .view-card-open, .view-card-browser { margin-left: auto; padding: 0; font-size: 0.8125rem; }
   .view-card-foot, .view-empty, .view-message { font-size: 0.8125rem; color: var(--muted-foreground); margin: 0; }

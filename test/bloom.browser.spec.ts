@@ -176,9 +176,22 @@ test("the web page: every part of Bloom, its pictures, popular names, name ideas
     fonts: document.fonts.check("700 16px Poppins") && document.fonts.check("16px Inter"),
   }));
   expect(await look()).toEqual({ background: "rgb(255, 255, 255)", heading: expect.stringMatching(/^Poppins/), fonts: true });
+  // Bloom's own buttons keep their Tailwind classes: the kit's screens.css sits under them, in the base layer.
+  expect(await page.getByRole("button", { name: "Milestones", exact: true }).evaluate((button) => [getComputedStyle(button).fontSize, getComputedStyle(button).fontWeight])).toEqual(["14px", "500"]);
   await page.emulateMedia({ colorScheme: "dark" });
   expect((await look()).background).toBe("rgb(12, 10, 9)");
+  // The kit's Settings takes the kit's look (a serif title, each part a card), dark with the system as Bloom is.
+  await page.goto(origin + "/settings");
+  await page.locator(".settings-page section").first().waitFor();
+  const settings = () => page.evaluate(() => ({
+    title: getComputedStyle(document.querySelector(".settings-page h1")!).fontFamily,
+    card: getComputedStyle(document.querySelector(".settings-page section")!).borderRadius,
+    surface: getComputedStyle(document.querySelector(".settings-page section")!).backgroundColor,
+  }));
+  expect(await settings()).toEqual({ title: expect.not.stringMatching(/Poppins/), card: "16px", surface: "rgb(20, 20, 20)" });
   await page.emulateMedia({ colorScheme: "light" });
+  expect((await settings()).surface).toBe("rgb(255, 255, 255)");
+  await page.goto(origin + "/names");
   await page.setViewportSize({ width: 390, height: 844 });
   for (const section of ["Baby names", "First foods", "Daily logs"]) {
     await page.getByRole("button", { name: section }).click();
